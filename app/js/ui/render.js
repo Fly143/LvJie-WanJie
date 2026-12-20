@@ -447,17 +447,21 @@ export function renderProfile(app, api) {
         </span>
       </div>
       ${(() => {
-        const _dao = daoSummary(S)
-        const _mood = currentMood(S)
-        if (!_dao && !_mood) return ''
+        // 长线机制始终显示：无值时给出「尚无」提示。
+        // 若只在有值时显示，玩家永远不知道道途 / 前世因果这些机制存在。
+        const _d = daoSummary(S)
+        const _m = currentMood(S)
+        const _l = legacySummary(S)
         return `
-        ${_dao ? `<div class="row" style="display:flex;margin-top:4px;gap:8px"><span style="color:var(--dim);flex-shrink:0">${t('daoTitle')}</span><span style="color:var(--accent)">${esc(_dao)}</span></div>` : ''}
-        ${_mood ? `<div class="row" style="display:flex;margin-top:2px;gap:8px"><span style="color:var(--dim);flex-shrink:0">${t('moodTitle')}</span><span>${esc(_mood.name)}</span></div>` : ''}`
-      })()}
-      ${(() => {
-        const _lg = legacySummary(S)
-        if (!_lg) return ''
-        return `<div class="row" style="display:flex;margin-top:2px;gap:8px"><span style="color:var(--dim);flex-shrink:0">${t('legacyTitle')}</span><span style="color:var(--accent)">${esc(_lg)}</span></div>`
+        <div class="skill-row"${_d ? '' : ' style="opacity:.55"'}>
+          <span class="k">${esc(t('daoTitle'))}</span>
+          <span class="v"${_d ? ' style="color:var(--accent);font-family:STKaiti,KaiTi,serif"' : ''}>${_d ? esc(_d) : esc(t('daoNone'))}</span>
+        </div>
+        ${_m ? `<div class="skill-row"><span class="k">${esc(t('moodTitle'))}</span><span class="v">${esc(_m.name)}</span></div>` : ''}
+        <div class="skill-row"${_l ? '' : ' style="opacity:.55"'}>
+          <span class="k">${esc(t('legacyTitle'))}</span>
+          <span class="v"${_l ? ' style="color:var(--accent)"' : ''}>${_l ? esc(_l) : esc(t('legacyNone'))}</span>
+        </div>`
       })()}
       <div class="row" style="display:flex;justify-content:space-between">
         <span style="color:var(--dim)">${esc(pack.lexicon.progress)}</span>
@@ -611,7 +615,7 @@ export function renderFriends(app, api) {
             <div class="cdesc">${esc(f.intro || '')}</div>
             ${f.mem ? `<div class="cdim">${t('mem')}${esc(f.mem)}</div>` : ''}
             ${relBlock(f)}
-            ${(f.life && f.life.length) ? `<div class="cdim">📜 ${t('lifeTimeline')}：${esc(f.life.slice(-3).map(e => e.y + '岁·' + e.t).join(' → '))}</div>` : ''}
+            <div class="cdim" style="${f.life && f.life.length ? '' : 'opacity:.55'}">📜 ${t('lifeTimeline')}：${f.life && f.life.length ? esc(f.life.slice(-3).map(e => e.y + '岁·' + e.t).join(' → ')) : esc(t('lifeNoEvent'))}</div>
             ${true ? `<div class="btn-row" style="margin-top:4px">
               <button class="btn btn-sm" data-grudge="${i}" type="button">${t('grudgeAdd')}</button>
               ${(f.grudges || []).length ? `<button class="btn btn-sm" data-ungudge="${i}" type="button">${t('grudgeDel')}</button>` : ''}

@@ -329,10 +329,18 @@ ${worldviewBlock}
     "quests": [{"title": "…", "from": "…", "loc": "…", "status": "active", "objectives": ["…"], "reward": "…", "notes": "…"}],
     "modify_locations": [{"name": "…", "change": "…", "beasts": [{"name": "敌名", "realm": "…", "power": 10, "drops": "…"}], "interactables": [{"name": "物名", "intro": "…"}]}],
     "remove_locations": ["…"],
-    "move_to": "…"
+    "move_to": "…",
+    "dao": "玩家长期践行的理念名（如「剑道」「仁道」），未践行则省略",
+    "legacy": [{"type": "债务|契约|恩怨|遗留物", "text": "一句描述", "weight": 1}],
+    "legacy_trigger": "了结某条因果时，写该条 legacy 的 text 原文"
   }
 }
 \`\`\`
+
+【长线机制】
+- 道途：玩家的行为长期契合某理念（剑道、仁道、霸道、机变等）时，用 dao 声明一次；同一理念重复声明会累计年数。超过 40 年不再践行，该道途会自行消退。不要为了刷道途而让 AI 主动提。
+- 跨世界残留：玩家欠下的债务、许下的契约、结下的恩怨、留下的信物，用 legacy 记一条（type 取 债务/契约/恩怨/遗留物，weight 1–3 表示重要程度）。在剧情里真正了结时，用 legacy_trigger 写该条的 text 原文认领，认领后该条会从列表移除。
+- 人生大事：由系统按年龄自动触发，你只需在正文里自然演绎（例如同伴提及「三年前那场追杀」）。不要主动写 changes 字段。
 
 【当前状态】玩家 ${JSON.stringify(playerState)}
 【场景】${JSON.stringify(locState)}
