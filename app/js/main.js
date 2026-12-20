@@ -755,13 +755,6 @@ function startApp() {
     setShell('welcome')
     renderWelcome()
   }
-  // 内置免费通道已下线：若旧配置里留有 zen 条目，提示一次后不再打扰
-  try {
-    if (localStorage.getItem('agentworlds_builtin_removed_v1') === '1') {
-      localStorage.removeItem('agentworlds_builtin_removed_v1')
-      toast(t('builtinRemoved'), 4500)
-    }
-  } catch (e) { /* ignore */ }
 }
 
 window.addEventListener('beforeunload', () => {

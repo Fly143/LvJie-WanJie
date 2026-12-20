@@ -3,7 +3,7 @@ import { openModal, closeModal, toast, confirmModal } from './modals.js'
 import { normalizeApiKey, endpointOf, maskKey, listModels, testConnection } from '../engine/llm.js'
 import { esc } from '../engine/util.js'
 import { t } from '../engine/i18n.js'
-import { setKeysCache, loadPlayerKeys, stripRetiredBuiltinKeys, clampKeySelected } from '../engine/state.js'
+import { setKeysCache, loadPlayerKeys } from '../engine/state.js'
 import { formDirty, upsertKeyEntry } from '../engine/keyprofile.js'
 import { PROVIDER_PRESETS, presetSteps, findPreset } from '../engine/providers.js'
 import { upgradeSelect, setSelectVisible, openPicker } from './picker.js'
@@ -621,11 +621,6 @@ export function openKeyModal(app, { save, refreshAll, mode } = {}) {
   })
 }
 
-/**
- * 已下线的内置免费通道（OpenCode Zen）曾在此提供 `ensureBuiltinZenDefault`，
- * 上游已收紧为仅限官方客户端使用，该通道整体移除。
- */
-
 export function openHelp(app) {  const S = app.S
   const pack = S ? (globalThis.__AW_PACKS__[S.worldview]) : null
   const ui = pack && pack.ui ? pack.ui : { advanceBtn: t('advance') }
@@ -698,11 +693,8 @@ function loadKeyStore() {
   // 引擎缓存（hydrate 后）优先，避免两套库不一致
   try {
     const kd = loadPlayerKeys()
-    const kdKeys = (kd && Array.isArray(kd.keys)) ? stripRetiredBuiltinKeys(kd.keys).keys : []
-    if (kdKeys.length) {
-      const d = { keys: kdKeys.slice(), selected: kd && kd.selected }
-      clampKeySelected(d)
-      _keyStoreCache = d
+    if (kd && Array.isArray(kd.keys) && kd.keys.length) {
+      _keyStoreCache = { keys: kd.keys.slice(), selected: kd.selected }
       return _keyStoreCache
     }
   } catch (e) { /* ignore */ }
@@ -711,8 +703,7 @@ function loadKeyStore() {
     const raw = localStorage.getItem('agentworlds_apikeys_v1')
     if (raw) {
       const d = JSON.parse(raw)
-      d.keys = stripRetiredBuiltinKeys(Array.isArray(d.keys) ? d.keys : []).keys
-      clampKeySelected(d)
+      if (!Array.isArray(d.keys)) d.keys = []
       _keyStoreCache = d
       // 宿主可用时把明文一次性迁入加密仓并删除
       if (host && host.save) {
