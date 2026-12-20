@@ -67,8 +67,16 @@ const logPath = path.join(STAGE, 'smoke-output.txt')
 const logFd = fs.openSync(logPath, 'w')
 // --no-sandbox：本环境（受限服务会话）下 Chromium 沙箱初始化失败，
 // 无该 flag 时 exe 在加载 main.js 之前即 0x80000003 快速崩溃（BEX64/c0000409）
+// 关键：必须清掉 ELECTRON_RUN_AS_NODE。
+// 父进程（WorkBuddy 自身是 Electron 应用）会带上 ELECTRON_RUN_AS_NODE=1，
+// 子进程继承后 Electron 会以纯 Node 模式启动 —— 表现为：
+//   ① --version 返回 Node 版本而非 Electron 版本
+//   ② --no-sandbox 报 "bad option"（Node 参数解析器不认识 Electron 参数）
+//   ③ app 完全不加载，冒烟必然失败
+const childEnv = { ...process.env, XX_SMOKE_TEST: '1' }
+delete childEnv.ELECTRON_RUN_AS_NODE
 const r = spawnSync(path.join(STAGE, 'AgentWorlds.exe'), ['--no-sandbox'], {
-  env: { ...process.env, XX_SMOKE_TEST: '1' },
+  env: childEnv,
   stdio: ['ignore', logFd, logFd],
   timeout: 20000
 })
