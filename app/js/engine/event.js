@@ -135,7 +135,7 @@ async function runEventTurnInner(S, EV, userContent, hooks = {}) {  let userText
   }
   if (hooks.onState) hooks.onState(EV)
 
-  const keyObj = resolveKey(S)
+  const keyObj = resolveKeyByRole(S, 'narrator')
   if (!keyObj) {
     EV.loading = false
     EV.error = '请先在设置中配置 API Key（🔑 切换 API Key）'
@@ -527,6 +527,24 @@ function resolveKey(S) {
   if (!keys.length) return null
   const idx = keys[sel] ? sel : 0
   return keys[idx] || keys[0] || null
+}
+
+/**
+ * 按角色取 Key：narrator（叙事）/ chronicler（记述、传记）/ worldgen（世界生成）。
+ * 未配置或索引无效时回退到当前选中 Key，保证向后兼容。
+ */
+export function resolveKeyByRole(S, role = 'narrator') {
+  const keys = Array.isArray(S && S.playerKeys) ? S.playerKeys : []
+  const roles = S && S.modelRoles
+  if (roles && typeof roles === 'object' && keys.length) {
+    const raw = roles[role]
+    // null / undefined 必须显式排除：Number(null) === 0，否则会被误当成索引 0
+    if (raw !== null && raw !== undefined && raw !== '') {
+      const idx = Number(raw)
+      if (Number.isInteger(idx) && idx >= 0 && keys[idx]) return keys[idx]
+    }
+  }
+  return resolveKey(S)
 }
 
 function giftMentioned(text) {

@@ -3,7 +3,7 @@ import { openModal, closeModal, toast, confirmModal } from './modals.js'
 import { normalizeApiKey, endpointOf, maskKey, listModels, testConnection } from '../engine/llm.js'
 import { esc } from '../engine/util.js'
 import { t } from '../engine/i18n.js'
-import { setKeysCache, loadPlayerKeys } from '../engine/state.js'
+import { setKeysCache, loadPlayerKeys, saveGlobalPrefsFrom } from '../engine/state.js'
 import { formDirty, upsertKeyEntry } from '../engine/keyprofile.js'
 import { PROVIDER_PRESETS, presetSteps, findPreset } from '../engine/providers.js'
 import { upgradeSelect, setSelectVisible, openPicker } from './picker.js'
@@ -13,9 +13,22 @@ const STYLE_HELP = {
   response: t('styleHelpResp')
 }
 
+const ROLE_DEFS = [
+  { id: 'narrator', key: 'modelRoleNarrator' },
+  { id: 'chronicler', key: 'modelRoleChronicler' },
+  { id: 'worldgen', key: 'modelRoleWorldgen' }
+]
+
 export function openKeyModal(app, { save, refreshAll, mode } = {}) {
   const S = app.S
   const store = loadKeyStore()
+  // 模型分工：-1 表示跟随当前选中。旧存档无该字段时按 -1 处理
+  const _mr = (S && typeof S.modelRoles === 'object' && S.modelRoles) ? S.modelRoles : {}
+  const roles = {
+    narrator: Number.isInteger(Number(_mr.narrator)) && Number(_mr.narrator) >= -1 ? Number(_mr.narrator) : -1,
+    chronicler: Number.isInteger(Number(_mr.chronicler)) && Number(_mr.chronicler) >= -1 ? Number(_mr.chronicler) : -1,
+    worldgen: Number.isInteger(Number(_mr.worldgen)) && Number(_mr.worldgen) >= -1 ? Number(_mr.worldgen) : -1
+  }
   // S 有 keys 用 S；否则用 store。selected 两边对齐
   let selected = 0
   if (S && Array.isArray(S.playerKeys) && S.playerKeys.length && typeof S.selectedKey === 'number') {
@@ -124,6 +137,16 @@ export function openKeyModal(app, { save, refreshAll, mode } = {}) {
         <button class="btn btn-sm" id="k-saved-test" type="button">${t('testConn')}</button>
         <span style="font-size:12px;color:var(--faint);align-self:center" id="k-saved-test-status"></span>
         <button class="btn" data-close type="button">${t('close')}</button>
+      </div>
+      <div style="margin-top:18px;border-top:1px solid var(--line2);padding-top:12px">
+        <h3>${t('modelRoles')}</h3>
+        <div style="font-size:12px;color:var(--faint);line-height:1.6">${t('modelRolesHint')}</div>
+        ${ROLE_DEFS.map(r => `
+        <label style="color:var(--dim);font-size:12px;display:block;margin-top:10px">${esc(r.label)}</label>
+        <select data-role="${r.id}" class="k-role" style="width:100%;margin-top:4px;background:#0d1526;color:var(--text);border:1px solid var(--line2);border-radius:8px;padding:8px">
+          <option value="-1" ${roles[r.id] === -1 ? 'selected' : ''}>${esc(t('modelRoleFollow'))}</option>
+          ${(store.keys || []).map((k, i) => `<option value="${i}" ${roles[r.id] === i ? 'selected' : ''}>${esc(k.name || k.model || ('#' + (i + 1)))}</option>`).join('')}
+        </select>`).join('')}
       </div>
     </div>
 
@@ -561,6 +584,22 @@ export function openKeyModal(app, { save, refreshAll, mode } = {}) {
   }
   for (const k of Object.keys(PANEL_IDS)) if (modeBtns[k]) modeBtns[k].onclick = () => setMode(k)
   setMode(initialTab)
+
+  // 模型分工：三个角色的下拉，选择后写回 S.modelRoles 并同步全局偏好
+  document.querySelectorAll('.k-role').forEach(sel => {
+    sel.onchange = () => {
+      const role = sel.dataset.role
+      const idx = Number(sel.value)
+      if (!S) return
+      if (!S.modelRoles || typeof S.modelRoles !== 'object') {
+        S.modelRoles = { narrator: -1, chronicler: -1, worldgen: -1 }
+      }
+      S.modelRoles[role] = Number.isInteger(idx) ? idx : -1
+      try { saveGlobalPrefsFrom(S) } catch (e) { /* ignore */ }
+      if (save) save()
+      toast(t('modelRoleSaved') + '：' + t('modelRole' + role.charAt(0).toUpperCase() + role.slice(1)))
+    }
+  })
 
   // 已保存：对当前选中的那条配置测一次连通
   const savedTestBtn = document.getElementById('k-saved-test')

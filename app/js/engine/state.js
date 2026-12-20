@@ -448,6 +448,9 @@ export function newGame(name, packId, opts = {}) {
     factionRep: 0,
     playerKeys: (kd && Array.isArray(kd.keys)) ? kd.keys : [],
     selectedKey: (kd && typeof kd.selected === 'number') ? kd.selected : 0,
+    // 模型分工：narrator（叙事）/ chronicler（记述、传记）/ worldgen（世界生成）。
+    // 存 keyprofile 索引；-1 表示跟随当前选中（向后兼容默认值）
+    modelRoles: { narrator: -1, chronicler: -1, worldgen: -1 },
     playerKeyReward: !!meta.playerKeyReward,
     lastEventText: '',
     talent: null,

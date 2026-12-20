@@ -6,6 +6,7 @@
 import { generateBiography, biographyText, BIO_STYLES, getBioStyle, randomBioStyle, BIO_VOLUMES } from '../engine/biography.js'
 import { openModal, closeModal } from './modals.js'
 import { t } from '../engine/i18n.js'
+import { resolveKeyByRole } from '../engine/event.js'
 import { esc } from '../engine/util.js'
 
 const VOLUME_KEYS = [
@@ -16,11 +17,9 @@ const VOLUME_KEYS = [
   ['records', 'bioRecords']
 ]
 
+// 传记属「记述」类工作，用 chronicler 角色的 Key（未配置则回退到当前选中）
 function pickKey(S) {
-  const keys = (S && Array.isArray(S.playerKeys)) ? S.playerKeys : []
-  if (!keys.length) return null
-  const i = Number(S.selectedKey)
-  return keys[Number.isFinite(i) && keys[i] ? i : 0] || keys[0] || null
+  return resolveKeyByRole(S, 'chronicler')
 }
 
 /** 每回合渲染后调用：检测到死亡标记则弹结算窗（只弹一次） */
