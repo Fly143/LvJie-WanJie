@@ -8,6 +8,7 @@ import { MAX_EVENT_CHOICES } from './constants.js'
 import { isLifeExpired } from './progression.js'
 import { rollMood, setMood } from './dao.js'
 import { tickArtifacts } from './artifact.js'
+import { friendlyError } from './errors.js'
 
 const MAX_USER_LEN = 2000
 // lastEventText 会进存档并被 prompt/changes 读取：无条件截断，防无 JSON 回合无限堆叠
@@ -219,7 +220,9 @@ async function runEventTurnInner(S, EV, userContent, hooks = {}) {  let userText
 
   if (!res || !res.ok) {
     EV.loading = false
-    EV.error = (res && res.error) || '调用失败'
+    // 展示层转成友好文案；重试判断（上方）仍用 res.error 原文
+    EV.error = friendlyError((res && res.error) || '调用失败')
+    EV.errorKind = (res && res.errorKind) || ''
     EV.partial = ''
     // 回滚最后一条 user，允许重试；并恢复上一轮叙事，避免半截残文
     if (EV.history.length && EV.history[EV.history.length - 1].role === 'user') {

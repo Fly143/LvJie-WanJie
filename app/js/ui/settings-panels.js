@@ -6,6 +6,7 @@ import { t } from '../engine/i18n.js'
 import { setKeysCache, loadPlayerKeys, saveGlobalPrefsFrom } from '../engine/state.js'
 import { formDirty, upsertKeyEntry } from '../engine/keyprofile.js'
 import { PROVIDER_PRESETS, presetSteps, findPreset } from '../engine/providers.js'
+import { friendlyError, classifyError } from '../engine/errors.js'
 import { upgradeSelect, setSelectVisible, openPicker } from './picker.js'
 
 const STYLE_HELP = {
@@ -234,7 +235,7 @@ export function openKeyModal(app, { save, refreshAll, mode } = {}) {
     refreshBtn.disabled = false
     refreshBtn.textContent = old
     if (!r.ok) {
-      modelHint.innerHTML = `<span style="color:var(--red)">${t('fetchFailPrefix')}${esc(r.error || '')}</span>`
+      modelHint.innerHTML = `<span style="color:var(--red)">${t('fetchFailPrefix')}${esc(friendlyError(r.error || ''))}</span>`
       toast(t('fetchFail'))
       return
     }
@@ -381,7 +382,7 @@ export function openKeyModal(app, { save, refreshAll, mode } = {}) {
     const r = await listModels({ baseUrl: p.baseUrl, key })
     presetFetching = false
     if (!r.ok) {
-      if (presetModelHint) presetModelHint.innerHTML = `<span style="color:var(--red)">${t('fetchFailPrefix')}${esc(r.error || '')}</span>`
+      if (presetModelHint) presetModelHint.innerHTML = `<span style="color:var(--red)">${t('fetchFailPrefix')}${esc(friendlyError(r.error || ''))}</span>`
       if (!auto) toast(t('fetchFail'))
       return
     }
@@ -493,7 +494,7 @@ export function openKeyModal(app, { save, refreshAll, mode } = {}) {
       const ms = Math.round(Number(r.ms) || 0)
       const msg = r.ok
         ? (t('testOk') + ' · ' + ms + 'ms' + (r.reply ? ' · ' + r.reply : ''))
-        : (t('testFail') + (r.error || ''))
+        : (t('testFail') + friendlyError(r.error || ''))
       if (presetTestStatus) presetTestStatus.textContent = msg
       toast(msg)
     }
@@ -539,7 +540,7 @@ export function openKeyModal(app, { save, refreshAll, mode } = {}) {
         : (r.count != null ? ' · ' + r.count + t('modelsN') : '')
       const msg = r.ok
         ? (t('testOk') + ' · ' + ms + 'ms' + detail)
-        : (t('testFail') + (r.error || ''))
+        : (t('testFail') + friendlyError(r.error || ''))
       if (testStatus) testStatus.textContent = msg
       toast(msg)
     }
@@ -626,11 +627,11 @@ export function openKeyModal(app, { save, refreshAll, mode } = {}) {
           model: n.model,
           apiStyle: n.apiStyle === 'response' ? 'response' : 'chat'
         })
-        const msg = r.ok ? t('testOk') + (r.model || n.model || '') : (t('testFail') + (r.error || ''))
+        const msg = r.ok ? t('testOk') + (r.model || n.model || '') : (t('testFail') + friendlyError(r.error || ''))
         if (savedTestStatus) savedTestStatus.textContent = msg
         toast(msg)
       } catch (e) {
-        const msg = t('testFail') + ((e && e.message) || '')
+        const msg = t('testFail') + friendlyError((e && e.message) || '')
         if (savedTestStatus) savedTestStatus.textContent = msg
         toast(msg)
       }
