@@ -55,17 +55,35 @@ function promptQuests(list) {
 }
 
 /** 好友入提示词：已婚/同行优先，其次好感高，最多 12 条 */
-function promptFriends(list) {
+/**
+ * 好友注入选择。
+ * 精简模式（默认）：只注入「最近有交互的 8 位 + 当前地点相关」，避免长存档 token 膨胀。
+ * 增强模式（S.enhanceMemory = true）：注入 12 位，并保留更完整的人生大事与记忆。
+ */
+function promptFriends(list, opts = {}) {
+  const enhance = !!opts.enhance
+  const limit = enhance ? 12 : 8
+  const locName = opts.locName || ''
   const score = (f) => (f && f.married ? 1000 : 0)
     + (f && f.party ? 100 : 0)
+    // 当前地点相关的人优先（同场景才可对话）
+    + (locName && friendLocNameOf(f, locName) ? 60 : 0)
     + Math.max(0, Math.min(80, Number(f && f.favor) || 0))
   return (Array.isArray(list) ? list : [])
     .filter(f => f && !f.removed) // 玩家手动移出名录的不进提示词
     .map((f, i) => ({ f, i }))
     .sort((a, b) => (score(b.f) - score(a.f)) || (b.i - a.i))
-    .slice(0, 12)
+    .slice(0, limit)
     .sort((a, b) => a.i - b.i)
     .map(o => o.f)
+}
+
+/** 该好友是否与指定地点相关（用于精简模式提权） */
+function friendLocNameOf(f, locName) {
+  if (!f || !locName || !f.name) return false
+  // 同伴视为始终与玩家同场景
+  if (f.party === true) return true
+  return String(f.at || '') === locName || String(f.loc || '') === locName
 }
 
 export function buildSystemPrompt(S, opts = {}) {
@@ -147,7 +165,10 @@ export function buildSystemPrompt(S, opts = {}) {
   }
 
   const recentEvents = [...S.bigEvents.slice(-3), ...S.smallEvents.slice(-5)]
-  const friendsInfo = promptFriends(S.friends).map(f => ({
+  const friendsInfo = promptFriends(S.friends, {
+    enhance: !!S.enhanceMemory,
+    locName: (loc && loc.name) || ''
+  }).map(f => ({
     name: f.name, rank: f.realm, gender: f.gender,
     关系: f.married === 'wife' ? '女伴侣' : f.married === 'husband' ? '男伴侣' : f.married === 'concubine' ? '次要伴侣' : '熟人',
     好感度: f.favor,
@@ -155,7 +176,7 @@ export function buildSystemPrompt(S, opts = {}) {
     长期记忆: f.mem || '',
     关系网: f.relations || [],
     恩怨: f.grudges || [],
-    人生大事: (f.life || []).slice(-2).map(e => `${e.y}岁·${e.t}：${e.title}（${e.result}）`),
+    人生大事: (f.life || []).slice(-(S.enhanceMemory ? 4 : 2)).map(e => `${e.y}岁·${e.t}：${e.title}（${e.result}）`),
     所在地: (friendLocOf(S, f.name) || {}).name || '行踪不明',
     同行: f.party === true,
     近期交谈: friendRecentLines(f, 6)

@@ -171,7 +171,7 @@ async function runEventTurnInner(S, EV, userContent, hooks = {}) {  let userText
         keyObj,
         system,
         user: userText,
-        history: useChain ? [] : trimHistory(EV.history.slice(0, -1)),
+        history: useChain ? [] : trimHistory(EV.history.slice(0, -1), { enhance: !!S.enhanceMemory }),
         prevResponseId: useChain ? EV._respId : undefined,
         forceJson: true,
         signal: ctl.signal,
@@ -446,11 +446,32 @@ function unwrapNarrative(s) {
 // 但全量回放会让长会话的上下文与成本线性膨胀，故只保留最近 N 轮（user+assistant 成对）。
 const MAX_HISTORY_TURNS = 12
 
-function trimHistory(history) {
+/**
+ * 裁剪对话历史。
+ * 精简模式（默认）：保留最近 MAX_HISTORY_TURNS 轮，但把较早的 assistant 消息
+ * 压成「只留 narrative」的短摘要（去掉 options/changes 等结构化字段），
+ * 既保住剧情连贯，又省下大量 token。
+ * 增强模式（S.enhanceMemory = true）：原样保留，不压缩。
+ */
+function trimHistory(history, opts = {}) {
   const arr = Array.isArray(history) ? history : []
   const keep = MAX_HISTORY_TURNS * 2
-  if (arr.length <= keep) return arr
-  return arr.slice(-keep)
+  const tail = arr.length <= keep ? arr.slice() : arr.slice(-keep)
+  if (opts.enhance) return tail
+  // 只压缩「被保留下来但较早」的部分：最后 4 条保持原样（近期上下文最关键）
+  const KEEP_RAW = 4
+  const cut = Math.max(0, tail.length - KEEP_RAW)
+  for (let i = 0; i < cut; i++) {
+    const m = tail[i]
+    if (!m || m.role !== 'assistant' || typeof m.content !== 'string') continue
+    try {
+      const o = JSON.parse(m.content)
+      if (o && typeof o.narrative === 'string') {
+        tail[i] = { role: m.role, content: o.narrative.slice(0, 400) }
+      }
+    } catch (e) { /* 非 JSON 原文，保持不动 */ }
+  }
+  return tail
 }
 
 function normalizeText(t) {

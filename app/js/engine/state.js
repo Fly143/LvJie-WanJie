@@ -458,6 +458,8 @@ export function newGame(name, packId, opts = {}) {
     lang: gp.lang || 'zh-CN',
     bgmTrack: (PACK_BGM && PACK_BGM[pack.id]) || BGM_DEFAULT || '',
     dialogLimit: gp.dialogLimit !== false,
+    // 增强记忆：保留更完整的历史与更多好友，耗更多 token 换连贯性
+    enhanceMemory: gp.enhanceMemory === true,
     aiStyle: gp.aiStyle || 'normal',
     playerGender: gp.playerGender || '',
     marriagePref: gp.marriagePref || '',
@@ -545,6 +547,7 @@ export function saveGlobalPrefsFrom(S) {
   pref.playerGender = S.playerGender || ''
   pref.marriagePref = S.marriagePref || ''
   pref.dialogLimit = S.dialogLimit !== false
+  pref.enhanceMemory = S.enhanceMemory === true
   try { localStorage.setItem(GLOBAL_PREFS_KEY, JSON.stringify(pref)) } catch (e) { /* ignore */ }
 }
 
@@ -570,6 +573,7 @@ export function applyGlobalPrefs(S) {
   if (p.playerGender != null) S.playerGender = p.playerGender
   if (p.marriagePref != null) S.marriagePref = p.marriagePref
   if (p.dialogLimit != null) S.dialogLimit = !!p.dialogLimit
+  if (p.enhanceMemory != null) S.enhanceMemory = !!p.enhanceMemory
   return S
 }
 

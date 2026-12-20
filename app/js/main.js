@@ -299,6 +299,7 @@ function openWelcomeSettings() {
   const curStyle = (gp && gp.aiStyle) || 'normal'
   const curGender = (gp && gp.playerGender) || ''
   const curLimit = gp && gp.dialogLimit != null ? !!gp.dialogLimit : true
+  const curEnhance = gp && gp.enhanceMemory === true
   const curBgm = (gp && gp.bgmTrack != null) ? gp.bgmTrack : ''
   const savePref = (patch) => {
     try {
@@ -333,6 +334,13 @@ function openWelcomeSettings() {
       ${PLAYER_GENDERS.map(g => `
         <button class="btn btn-sm ${curGender === g.v ? 'btn-gold' : ''}" data-wgender="${esc(g.v)}" type="button">${esc(g.name)}</button>
       `).join('')}
+    </div>
+
+    <h4>${t('enhanceMemory')}</h4>
+    <div style="font-size:12px;color:var(--faint);margin-bottom:4px">${t('enhanceMemoryHint')}</div>
+    <div class="btn-row">
+      <button class="btn btn-sm ${curEnhance ? 'btn-gold' : ''}" data-wenh="1" type="button">${t('on')}</button>
+      <button class="btn btn-sm ${!curEnhance ? 'btn-gold' : ''}" data-wenh="0" type="button">${t('off')}</button>
     </div>
 
     <h4>${t('dialogLimit')}</h4>
@@ -399,6 +407,13 @@ function openWelcomeSettings() {
   document.querySelectorAll('[data-wlimit]').forEach(b => {
     b.onclick = () => {
       savePref({ dialogLimit: b.dataset.wlimit === '1' })
+      closeModal()
+      openWelcomeSettings()
+    }
+  })
+  document.querySelectorAll('[data-wenh]').forEach(b => {
+    b.onclick = () => {
+      savePref({ enhanceMemory: b.dataset.wenh === '1' })
       closeModal()
       openWelcomeSettings()
     }
