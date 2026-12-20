@@ -153,6 +153,7 @@ export function buildSystemPrompt(S, opts = {}) {
     长期记忆: f.mem || '',
     关系网: f.relations || [],
     恩怨: f.grudges || [],
+    人生大事: (f.life || []).slice(-2).map(e => `${e.y}岁·${e.t}：${e.title}（${e.result}）`),
     所在地: (friendLocOf(S, f.name) || {}).name || '行踪不明',
     同行: f.party === true,
     近期交谈: friendRecentLines(f, 6)

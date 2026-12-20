@@ -19,6 +19,7 @@
     "smoke:changes": "node scripts/smoke-changes.mjs",
     "smoke:event": "node scripts/smoke-event.mjs",
     "smoke:edit": "node scripts/smoke-edit.mjs",
+    "smoke:life": "node scripts/smoke-life.mjs",
     "smoke:party": "node scripts/smoke-party.mjs",
     "smoke:llm": "node scripts/llm-endpoints.mjs",
     "smoke:stage": "node scripts/stage-smoke.js",

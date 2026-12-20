@@ -42,11 +42,115 @@ export function advanceFriendDays(S, days) {
   if (!S || !d) return 0
   let n = 0
   for (const f of S.friends || []) {
-    if (!f || f.ageDays == null) continue
+    if (!f) continue
+    // AI 未写 age_days 时以玩家当前年龄补齐：否则该 NPC 会永远不变老
+    if (f.ageDays == null) f.ageDays = Math.max(0, Number(S.ageDays) || 0)
     f.ageDays = Math.max(0, Math.round(Number(f.ageDays) || 0) + d)
     n++
   }
   return n
+}
+
+/* ————————————————— 人生线 —————————————————
+ * 同伴一生会经历若干「人生大事」（报恩/寻仇/夺宝/婚配/心魔），一生最多 8 件。
+ * 设计要点：
+ * 1. 按「人生节点」触发（每 5 年一个），不按回合 —— 因为 AI 单回合可能只推进 5 天，
+ *    也可能直接跳 10 年（CHANGE_CAPS.age_days = 3650）。
+ * 2. 单回合最多触发 1 件，避免 AI 跳跃时连爆。
+ * 3. 只生成本地骨架（类型 + 标题 + 结果），细节交给正常回合的 AI 演绎，
+ *    零额外调用成本，且内容自然融入剧情。
+ */
+const LIFE_NODE_YEARS = 5
+const LIFE_MAX = 8
+const LIFE_CHANCE = 0.35
+const LIFE_TYPES = ['报恩', '寻仇', '夺宝', '婚配', '心魔']
+
+function lifeTitle(f, type) {
+  const n = String((f && f.name) || '故人')
+  if (type === '报恩') return n + '来报旧恩'
+  if (type === '寻仇') return n + '寻仇上门'
+  if (type === '夺宝') return n + '为一件旧物与你相争'
+  if (type === '婚配') return n + '提起婚配之事'
+  if (type === '心魔') return n + '为心魔所扰'
+  return n + '的人生变故'
+}
+
+function lifeResult(f, type) {
+  const favor = Number(f && f.favor) || 0
+  if (type === '报恩') return favor >= 60 ? '他带着厚礼登门，愿意为你效力' : '他记着旧情，寻了个由头送上些东西'
+  if (type === '寻仇') return (f && (f.grudges || []).length) ? '他翻出旧怨，当面要一个说法' : '他不明来由地记恨上了你'
+  if (type === '夺宝') return '他看中你手上的一件东西，出价极高'
+  if (type === '婚配') return favor >= 80 ? '他主动提亲，诚意十足' : '他试探着提起这件事'
+  if (type === '心魔') return '他近来修为停滞，夜里常恍惚自语'
+  return '发生了些变故'
+}
+
+function pickLifeType(f) {
+  const favor = Number(f && f.favor) || 0
+  const hasGrudge = !!((f && f.grudges) && f.grudges.length)
+  const pool = []
+  if (hasGrudge) pool.push(['寻仇', 3])
+  if (favor >= 30) pool.push(['报恩', 2])
+  if (!f.married && favor >= 55) pool.push(['婚配', 2])
+  pool.push(['夺宝', 1], ['心魔', 1])
+  const total = pool.reduce((a, x) => a + x[1], 0)
+  let r = Math.random() * total
+  for (const [t, w] of pool) {
+    r -= w
+    if (r <= 0) return t
+  }
+  return LIFE_TYPES[0]
+}
+
+/**
+ * 人生线触发：在三个时间来源（AI / 旅行 / 物品）之后统一调用。
+ * @param {object} S 存档
+ * @param {number} deltaDays 本回合推进的天数（用于计算跨过的节点）
+ * @returns {Array<{friend:string,type:string,title:string,result:string,y:number}>} 本回合触发的事件
+ */
+export function maybeTriggerLifeEvents(S, deltaDays) {
+  if (!S || !Array.isArray(S.friends)) return []
+  const d = Math.round(Number(deltaDays) || 0)
+  if (!d) return []
+  const triggered = []
+
+  for (const f of S.friends) {
+    if (!f || f.removed) continue
+    if (f.ageDays == null) f.ageDays = Math.max(0, Number(S.ageDays) || 0)
+    if (!Array.isArray(f.life)) f.life = []
+    if (f.life.length >= LIFE_MAX) continue
+
+    const ageY = Math.floor((Number(f.ageDays) || 0) / 360)
+    const nodeNow = Math.floor(ageY / LIFE_NODE_YEARS)
+
+    // 首次：只记录当前节点，留一个观察期，不立即触发
+    if (f._lifeNode == null) {
+      f._lifeNode = nodeNow
+      continue
+    }
+    if (nodeNow <= f._lifeNode) continue
+    f._lifeNode = nodeNow
+
+    // 连续两次判定落空则保底（避免长期没有任何人生事件）
+    f._lifeMiss = (Number(f._lifeMiss) || 0) + 1
+    const guarantee = f.life.length === 0 && f._lifeMiss >= 2
+    if (!guarantee && Math.random() >= LIFE_CHANCE) continue
+    f._lifeMiss = 0
+
+    if (triggered.length >= 1) continue // 单回合最多 1 件
+
+    const type = pickLifeType(f)
+    const ev = {
+      y: ageY,
+      t: type,
+      title: lifeTitle(f, type),
+      result: lifeResult(f, type)
+    }
+    f.life.push(ev)
+    if (f.life.length > LIFE_MAX) f.life = f.life.slice(-LIFE_MAX)
+    triggered.push({ friend: f.name, type, title: ev.title, result: ev.result, y: ageY })
+  }
+  return triggered
 }
 
 export function buildNpcIndex(S) {

@@ -2,6 +2,7 @@
 import { LEGACY_TYPE_MAP } from './constants.js'
 import { fmtNum, esc, normalizeMoney } from './util.js'
 import { tierColor, packOf } from './progression.js'
+import { advanceFriendDays, maybeTriggerLifeEvents } from './npc-memory.js'
 
 
 export function normalizeType(t) {
@@ -123,9 +124,17 @@ export function useDirectItem(S, it) {
     case 'xian_yuan':
       if (!addMoney('high', v)) return { ok: false, msg: '货币不足' }
       return { ok: true, msg: `获得 ${fmtNum(v)} ${moneyName('high')}` }
-    case 'age_days':
-      S.ageDays = Math.max(0, S.ageDays + v)
-      return { ok: true, msg: '年龄变化' }
+    case 'age_days': {
+      // 使用耗时物品同样推进时间：必须联动 NPC 变老，否则玩家老了同伴不老
+      const _beforeAge = Number(S.ageDays) || 0
+      S.ageDays = Math.max(0, _beforeAge + v)
+      const _deltaAge = S.ageDays - _beforeAge
+      if (_deltaAge) {
+        advanceFriendDays(S, _deltaAge)
+        maybeTriggerLifeEvents(S, _deltaAge)
+      }
+      return { ok: true, msg: _deltaAge ? `年龄 ${_deltaAge > 0 ? '+' : ''}${_deltaAge} 天` : '年龄变化' }
+    }
     default:
       return { ok: false, msg: '未知使用效果' }
   }

@@ -6,7 +6,7 @@ export { normalizeMoney }
 import { packOf, tierLabel } from './progression.js'
 import { syncReverseRelations } from './npc-memory.js'
 import { forceDivorce, syncFavorToRelations } from './marriage.js'
-import { normalizeRelType, addFriendHistory, advanceFriendDays } from './npc-memory.js'
+import { normalizeRelType, addFriendHistory, advanceFriendDays, maybeTriggerLifeEvents } from './npc-memory.js'
 import { applyQuestChanges } from './quests.js'
 import { normalizeUseEffect } from './worldpack.js'
 import { syncPartyTo } from './party.js'
@@ -110,9 +110,12 @@ export function applyChanges(S, ch, hooks = {}) {
   if (ch.age_days) {
     const d = Math.round(capAbs(Number(ch.age_days) || 0, CHANGE_CAPS.age_days))
     if (d) {
-      S.ageDays = Math.max(0, S.ageDays + d)
-      advanceFriendDays(S, d) // 同伴/已结识 NPC 一起变老
-      minor.push(`年龄 ${d > 0 ? '+' : ''}${d} 天`)
+      const _beforeAge = Number(S.ageDays) || 0
+      S.ageDays = Math.max(0, _beforeAge + d)
+      const _deltaAge = S.ageDays - _beforeAge
+      advanceFriendDays(S, _deltaAge) // 同伴/已结识 NPC 一起变老（含 ageDays 补齐）
+      for (const ev of maybeTriggerLifeEvents(S, _deltaAge)) minor.push(`人生 · ${ev.title}`)
+      minor.push(`年龄 ${_deltaAge > 0 ? '+' : ''}${_deltaAge} 天`)
     }
   }
 

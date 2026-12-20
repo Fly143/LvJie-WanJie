@@ -587,6 +587,7 @@ export function renderFriends(app, api) {
             <div class="cdesc">${esc(f.intro || '')}</div>
             ${f.mem ? `<div class="cdim">${t('mem')}${esc(f.mem)}</div>` : ''}
             ${relBlock(f)}
+            ${(f.life && f.life.length) ? `<div class="cdim">📜 ${t('lifeTimeline')}：${esc(f.life.slice(-3).map(e => e.y + '岁·' + e.t).join(' → '))}</div>` : ''}
             ${true ? `<div class="btn-row" style="margin-top:4px">
               <button class="btn btn-sm" data-grudge="${i}" type="button">${t('grudgeAdd')}</button>
               ${(f.grudges || []).length ? `<button class="btn btn-sm" data-ungudge="${i}" type="button">${t('grudgeDel')}</button>` : ''}
