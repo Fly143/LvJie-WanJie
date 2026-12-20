@@ -30,6 +30,7 @@
     "smoke:context": "node scripts/smoke-context.mjs",
     "smoke:board": "node scripts/smoke-board.mjs",
     "smoke:share": "node scripts/smoke-share.mjs",
+    "smoke:render": "node scripts/smoke-render.mjs",
     "smoke:party": "node scripts/smoke-party.mjs",
     "smoke:llm": "node scripts/llm-endpoints.mjs",
     "smoke:stage": "node scripts/stage-smoke.js",

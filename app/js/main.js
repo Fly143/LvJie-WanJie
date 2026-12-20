@@ -86,6 +86,14 @@ export function renderMain() {
   const api = { save, setTab, refreshAll, openModal, closeModal, toast, centerToast, toastHtml, centerToastHtml, startFlow }
   const fn = RENDERS[app.TAB] || renderScene
   fn(app, api)
+  // 寿元将尽：第一次超寿元时提示一次（状态栏另有持续标签，这里是显性提醒）
+  try {
+    const ev = app.EV
+    if (ev && ev.deathWarn && !ev._warnToasted) {
+      ev._warnToasted = true
+      toast(t('deathWarn'), 4000)
+    }
+  } catch (e) { /* ignore */ }
   // 寿元结算：检测到 EV.death 标记时弹往生录（内部有 _deathShown 防重复；生成失败走模板兜底）
   try { maybeShowDeath(app, api).catch(() => {}) } catch (e) { /* ignore */ }
 }

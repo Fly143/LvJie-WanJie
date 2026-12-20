@@ -62,7 +62,7 @@ export function buildShareLayout(bio, opts = {}) {
  * 生涯榜排版（纯函数，可测）。
  */
 export function buildBoardLayout(board, opts = {}) {
-  const v = boardView(null)
+  const v = boardView()
   const maxChars = Math.max(8, Math.round(Number(opts.maxChars) || 26))
   return {
     title: '生涯榜',

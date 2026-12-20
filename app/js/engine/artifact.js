@@ -83,6 +83,10 @@ export function useArtifact(it) {
  */
 export function tickArtifacts(S) {
   if (!S || !Array.isArray(S.inventory)) return []
+  // 早退：没有装备时不必遍历整个背包（背包上限 200，每回合都会调用）
+  let anyEquipped = false
+  for (const it of S.inventory) { if (it && it.equipped) { anyEquipped = true; break } }
+  if (!anyEquipped) return []
   const events = []
   for (const it of S.inventory) {
     if (!it || !it.equipped) continue

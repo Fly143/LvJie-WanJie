@@ -12,7 +12,7 @@ import { packUi, packFeatures, sceneActionsOf } from '../engine/pack-ui.js'
 import { sanitizeManualData, manualDesc, forgetOldTechniques } from '../engine/techniques.js'
 import { relationLines, addFriendHistory, friendRecentLines } from '../engine/npc-memory.js'
 import { setParty, isParty, partyMembers, partyDays, canInteractToday, partyInteract, dismissAll, originOf } from '../engine/party.js'
-import { removeFriend, restoreFriend, breakRelation, discardItem, removeLocation, setRealm, listActiveFriends, listRemovedFriends } from '../engine/edit.js'
+import { removeFriend, restoreFriend, breakRelation, discardItem, removeLocation, setRealm } from '../engine/edit.js'
 import { daoSummary, currentMood } from '../engine/dao.js'
 import { artifactSummary, nurtureArtifact, artifactUsable } from '../engine/artifact.js'
 import { legacySummary } from '../engine/legacy.js'
@@ -501,7 +501,7 @@ export function renderProfile(app, api) {
         ? S.techniques.map(m => `<div class="skill-row"><span class="k">${esc(m.name)}</span><span class="v">${m.level}/${m.levels} · ${esc(m.grade || '')}</span></div>`).join('')
         : `<div class="empty">${t('learned')}</div>`}
       ${(() => {
-        const bv = boardView(S)
+        const bv = boardView()
         return `
         <h4>${t('boardTitle')}</h4>
         ${bv.rows.map(r => `<div class="skill-row"><span class="k">${t(r.label)}</span><span class="v">${esc(r.value)}${r.holder ? ' <span style="color:var(--dim);font-size:11px">' + esc(r.holder) + '</span>' : ''}</span></div>`).join('')}

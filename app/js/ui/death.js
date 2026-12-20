@@ -3,7 +3,7 @@
 // 流程：寿元将尽（警告）→ 连续 3 回合后判定死亡 → 生成传记 → 展示五卷 → 选择
 // 引擎层（event.js）只负责判定并置 EV.death 标记，弹窗与选择在这里。
 
-import { generateBiography, biographyText, BIO_STYLES, getBioStyle, randomBioStyle, BIO_VOLUMES } from '../engine/biography.js'
+import { generateBiography, biographyText, BIO_STYLES, getBioStyle, randomBioStyle } from '../engine/biography.js'
 import { openModal, closeModal } from './modals.js'
 import { t } from '../engine/i18n.js'
 import { resolveKeyByRole } from '../engine/event.js'

@@ -112,8 +112,8 @@ export function beatRecord(S) {
   }
 }
 
-/** 榜面数据（UI 用）：四条赛道 + 累计 */
-export function boardView(S) {
+/** 榜面数据（UI 用）：四条赛道 + 累计。榜跨世界，与具体存档无关。 */
+export function boardView() {
   const b = readBoard()
   return {
     rows: [

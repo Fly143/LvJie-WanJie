@@ -15,8 +15,6 @@
 //   2. 新局前 10 回合内必须触发一次（由 AI 在 changes.legacy_trigger 里认领）
 //   3. 触发后从列表移除，避免无限重复
 
-import { ageLabel } from './util.js'
-
 const LEGACY_MAX = 10
 const LEGACY_TYPES = ['债务', '契约', '恩怨', '遗留物']
 const TRIGGER_WINDOW = 10   // 前 N 回合内必须触发

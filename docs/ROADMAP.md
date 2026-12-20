@@ -302,10 +302,10 @@ function rollbackTurn(S, EV) {
 
 | 项 | 设计 |
 | --- | --- |
-| 数据结构 | `S.biography = { style, title, text, volumes, at }` |
+| 数据结构 | `S.death.bio = { style, styleName, title, volumes, fallback, note, at }`（挂在 death 下，与死亡状态内聚） |
 | 五卷 | 概览 / 修行 / 因果 / 遗泽 / 纪事 |
 | 八笔法 | 野史、判词、行状、墓志铭、传奇、话本、笔记、诏书 |
-| 触发 | `isLifeExpired()` 为真，或玩家主动「坐化」 |
+| 触发 | `checkLifespan()` 连续 3 回合超寿元后，由 `maybeShowDeath()` 异步生成 |
 | 输入 | `bigEvents` 末 20 + `friends` 末 12 + `quests` + 境界 + 持有物 |
 | 输出 | 五卷结构化文本（JSON），失败则模板兜底 |
 | 成本 | 一次 LLM 调用，输入 ≤ 4K token，输出 ≤ 2K token |

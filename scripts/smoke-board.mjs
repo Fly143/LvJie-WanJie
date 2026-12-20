@@ -38,7 +38,7 @@ function makeS(over = {}) {
 // —— 1. 初始榜为空 ——
 {
   B.resetBoard()
-  const v = B.boardView(null)
+  const v = B.boardView()
   ok(v.totalLives === 0, '初始 0 世')
   ok(v.totalTurns === 0, '初始 0 回合')
   ok(v.rows.length === 4, '四条赛道', 'got ' + v.rows.length)
@@ -111,7 +111,7 @@ function makeS(over = {}) {
   B.settleLife(S)
   // 模拟换存档：新建一个 S，榜应该还在
   const S2 = makeS({ tierIndex: 1 })
-  const v = B.boardView(S2)
+  const v = B.boardView()
   ok(B.readLegacyBoard().bestTier === 9, '换存档后榜仍在')
   ok(v.totalLives === 1, '累计世数保留')
 }
@@ -133,7 +133,7 @@ function makeS(over = {}) {
   B.resetBoard()
   const S = makeS({ tierIndex: 4, ageDays: 60 * 360 })
   B.settleLife(S)
-  const v = B.boardView(S)
+  const v = B.boardView()
   ok(v.rows.length === 4, '四行')
   ok(v.rows.every(r => r.id && r.label && r.value), '每行有 id/label/value')
   ok(/第 5 境/.test(v.rows[0].value), '境界显示为「第 N 境」', v.rows[0].value)
@@ -157,7 +157,7 @@ function makeS(over = {}) {
   const r = B.settleLife(null)
   ok(r.updated.length === 0, 'null 存档安全')
   ok(B.beatRecord(null).bestTier === false, 'null 破纪录检测安全')
-  ok(B.boardView(null).rows.length === 4, 'null 榜面安全')
+  ok(B.boardView().rows.length === 4, 'null 榜面安全')
 }
 
 // —— 12. 四条赛道互相独立 ——

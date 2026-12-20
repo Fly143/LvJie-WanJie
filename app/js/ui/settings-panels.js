@@ -6,7 +6,7 @@ import { t } from '../engine/i18n.js'
 import { setKeysCache, loadPlayerKeys, saveGlobalPrefsFrom } from '../engine/state.js'
 import { formDirty, upsertKeyEntry } from '../engine/keyprofile.js'
 import { PROVIDER_PRESETS, presetSteps, findPreset } from '../engine/providers.js'
-import { friendlyError, classifyError } from '../engine/errors.js'
+import { friendlyError } from '../engine/errors.js'
 import { upgradeSelect, setSelectVisible, openPicker } from './picker.js'
 
 const STYLE_HELP = {
@@ -143,7 +143,7 @@ export function openKeyModal(app, { save, refreshAll, mode } = {}) {
         <h3>${t('modelRoles')}</h3>
         <div style="font-size:12px;color:var(--faint);line-height:1.6">${t('modelRolesHint')}</div>
         ${ROLE_DEFS.map(r => `
-        <label style="color:var(--dim);font-size:12px;display:block;margin-top:10px">${esc(r.label)}</label>
+        <label style="color:var(--dim);font-size:12px;display:block;margin-top:10px">${esc(t(r.key))}</label>
         <select data-role="${r.id}" class="k-role" style="width:100%;margin-top:4px;background:#0d1526;color:var(--text);border:1px solid var(--line2);border-radius:8px;padding:8px">
           <option value="-1" ${roles[r.id] === -1 ? 'selected' : ''}>${esc(t('modelRoleFollow'))}</option>
           ${(store.keys || []).map((k, i) => `<option value="${i}" ${roles[r.id] === i ? 'selected' : ''}>${esc(k.name || k.model || ('#' + (i + 1)))}</option>`).join('')}

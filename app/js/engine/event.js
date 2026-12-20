@@ -8,7 +8,7 @@ import { MAX_EVENT_CHOICES } from './constants.js'
 import { isLifeExpired } from './progression.js'
 import { rollMood, setMood } from './dao.js'
 import { tickArtifacts } from './artifact.js'
-import { friendlyError } from './errors.js'
+import { friendlyError, errorKind, isRetriableKind } from './errors.js'
 
 const MAX_USER_LEN = 2000
 // lastEventText 会进存档并被 prompt/changes 读取：无条件截断，防无 JSON 回合无限堆叠
@@ -53,6 +53,7 @@ export async function runEventTurn(S, EV, userContent, hooks = {}) {
   if (!EV || EV.ended) return
   if (EV._busy) return // 并发闸（loading 是 UI 态，不能用来挡调用）
   if (S && S.death && S.death.pending) return // 已判定死亡，等待 UI 结算（结束/轮回/读档）
+  if (S && S.ended) return // 玩家已确认「结束这一生」，此存档不再推进
   EV._busy = true
   try {
     await runEventTurnInner(S, EV, userContent, hooks)
@@ -199,8 +200,9 @@ async function runEventTurnInner(S, EV, userContent, hooks = {}) {  let userText
       continue
     }
     // 非网络类错误不重试；用户取消不重试
+    // 原文关键词 + 分类结果双通道（5xx 也算可重试，429 不算）
     const retriable = res && !res.ok && !res.aborted &&
-      /网络|超时|ECONN|ETIMEDOUT|fetch|Failed|timeout/i.test(errText)
+      (/网络|超时|ECONN|ETIMEDOUT|fetch|Failed|timeout/i.test(errText) || isRetriableKind(errorKind(errText)))
     const plainNet = res && !res.ok && !res.aborted && !res.error
     if (res && res.ok) break
     if (res && res.aborted) break
