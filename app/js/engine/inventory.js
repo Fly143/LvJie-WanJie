@@ -3,6 +3,7 @@ import { LEGACY_TYPE_MAP } from './constants.js'
 import { fmtNum, esc, normalizeMoney } from './util.js'
 import { tierColor, packOf } from './progression.js'
 import { advanceFriendDays, maybeTriggerLifeEvents } from './npc-memory.js'
+import { useArtifact } from './artifact.js'
 
 
 export function normalizeType(t) {
@@ -124,6 +125,11 @@ export function useDirectItem(S, it) {
     case 'xian_yuan':
       if (!addMoney('high', v)) return { ok: false, msg: '货币不足' }
       return { ok: true, msg: `获得 ${fmtNum(v)} ${moneyName('high')}` }
+    case 'equip_use': {
+      // 使用装备类物品：累积认主进度（未满 100 时效果按比例折减）
+      useArtifact(it)
+      return { ok: true, msg: `使用 ${it.name}（认主 ${Math.round(Number(it.faithful) || 0)}%）` }
+    }
     case 'age_days': {
       // 使用耗时物品同样推进时间：必须联动 NPC 变老，否则玩家老了同伴不老
       const _beforeAge = Number(S.ageDays) || 0

@@ -14,6 +14,7 @@ import { relationLines, addFriendHistory, friendRecentLines } from '../engine/np
 import { setParty, isParty, partyMembers, partyDays, canInteractToday, partyInteract, dismissAll, originOf } from '../engine/party.js'
 import { removeFriend, restoreFriend, breakRelation, discardItem, removeLocation, setRealm, listActiveFriends, listRemovedFriends } from '../engine/edit.js'
 import { daoSummary, currentMood } from '../engine/dao.js'
+import { artifactSummary, nurtureArtifact, artifactUsable } from '../engine/artifact.js'
 import { questMarkers, questStatusLabel } from '../engine/quests.js'
 import { propose, divorce, canPropose, showPropose, genderMatchesPref, marriageEnabled, proposeWord, divorceWord, spouseLabel, spouseWord, marriedList, PROPOSE_MIN_FAVOR, addGrudge, removeGrudge } from '../engine/marriage.js'
 
@@ -1089,6 +1090,16 @@ export function renderBag(app, api) {
               <div class="bname">${esc(it.name)} ${itemChip(S, it, pack)} <span class="bcount">×${it.count || 1}</span></div>
               <div class="bdesc">${esc(it.desc || '')}</div>
               ${it.price != null ? `<div class="cdim">${t('value')} ${fmtNum(it.price)} ${esc(pack.lexicon.money.main)}</div>` : ''}
+              ${normalizeType(it.type) === 'equip' ? (() => {
+                const as = artifactSummary(it)
+                const us = artifactUsable(S, it)
+                const bits = []
+                if (as) bits.push(esc(as))
+                if (it.qi != null) bits.push(`${t('nurtureLabel')} ${Math.round(Number(it.qi) || 0)}`)
+                if (us.reason === 'burden') bits.push(`<span style="color:var(--red)">${t('burdenTooHigh')}</span>`)
+                else if (us.reason === 'unfaithful') bits.push(`${t('unfaithful')} ${Math.round((us.ratio || 0) * 100)}%`)
+                return bits.length ? `<div class="cdim">${bits.join(' · ')}</div>` : ''
+              })() : ''}
             </div>
             <div class="bbtns">
               ${it.usable === 'direct' ? `<button class="btn btn-sm btn-gold" data-use="${i}" type="button">${t('useBtn')}</button>` : ''}
@@ -1096,6 +1107,7 @@ export function renderBag(app, api) {
               ${normalizeType(it.type) === 'equip' ? `<button class="btn btn-sm ${it.equipped ? 'btn-gold' : ''}" data-equip="${i}" type="button">${it.equipped ? t('unequipBtn') : t('equipBtn')}</button>` : ''}
               ${normalizeType(it.type) === 'equip' && it.equipped && (it.grade == null || it.realm_index == null) ? `<span class="ctype" title="${t('noBonusHint')}">${t('noBonus')}</span>` : ''}
               ${normalizeType(it.type) === 'technique' ? `<button class="btn btn-sm" data-learn="${i}" type="button">${t('learnBtn')}</button>` : ''}
+              ${normalizeType(it.type) === 'equip' ? `<button class="btn btn-sm" data-nurture="${i}" type="button">${t('nurtureBtn')}</button>` : ''}
               <button class="btn btn-sm" data-sell="${i}" type="button">${t('sellBtn')}</button>
               <button class="btn btn-sm" data-drop="${i}" type="button" style="color:var(--red)">${t('dropBtn')}</button>
             </div>
@@ -1104,6 +1116,18 @@ export function renderBag(app, api) {
       }).join('') || `<div class="empty">${t('emptyBag')}</div>`}
     </div>
   `
+  // 温养器物：回温养值、涨认主、压反噬
+  main.querySelectorAll('[data-nurture]').forEach(b => {
+    b.onclick = () => {
+      const it = S.inventory[Number(b.dataset.nurture)]
+      if (!it) return
+      const r = nurtureArtifact(it)
+      if (r.ok) {
+        api.save(); api.refreshAll()
+        api.toast(`${t('nurtured')} ${it.name}（${t('nurtureLabel')} ${Math.round(r.qi)}）`)
+      }
+    }
+  })
   // 丢弃物品（硬删除，需二次确认）
   main.querySelectorAll('[data-drop]').forEach(b => {
     b.onclick = () => {

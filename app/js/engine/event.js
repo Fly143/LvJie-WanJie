@@ -7,6 +7,7 @@ import { loadPlayerKeys } from './state.js'
 import { MAX_EVENT_CHOICES } from './constants.js'
 import { isLifeExpired } from './progression.js'
 import { rollMood, setMood } from './dao.js'
+import { tickArtifacts } from './artifact.js'
 
 const MAX_USER_LEN = 2000
 // lastEventText 会进存档并被 prompt/changes 读取：无条件截断，防无 JSON 回合无限堆叠
@@ -383,6 +384,13 @@ async function runEventTurnInner(S, EV, userContent, hooks = {}) {  let userText
       EV.options = null
     }
 
+    // 器物侵蚀：每回合温养衰减、反噬累积
+    try {
+      const arts = tickArtifacts(S)
+      for (const a of arts) {
+        EV.error = (EV.error ? EV.error + '；' : '') + `${a.name} 反噬，修为 -${a.loss}`
+      }
+    } catch (e) { /* ignore */ }
     // 突破时偶得意境（影响下一轮叙事语气）
     try {
       const beforeTier = EV._preSnapshot && EV._preSnapshot.S ? EV._preSnapshot.S.tierIndex : null
