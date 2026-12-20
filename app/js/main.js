@@ -775,3 +775,5 @@ window.addEventListener('beforeunload', () => {
 boot()
 window.__AW_APP__ = app
 window.__AW_LANG__ = applyUiLang
+// 崩溃兜底：boot-errors.js 在全局错误时调用，先落盘再提示
+window.__awSave = save

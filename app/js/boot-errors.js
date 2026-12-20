@@ -12,11 +12,19 @@
     }
     box.textContent = String(msg)
   }
+  // 崩溃时先落盘。只写 localStorage，不弹 modal —— 崩溃现场渲染可能再次抛错。
+  function flush() {
+    try {
+      if (typeof window.__awSave === 'function') window.__awSave()
+    } catch (e) { /* 落盘失败也不能阻断错误提示 */ }
+  }
   window.addEventListener('error', function (e) {
-    show('JS错误: ' + (e.message || e.type) + ' @' + (e.filename || '') + ':' + (e.lineno || ''))
+    flush()
+    show('JS错误: ' + (e.message || e.type) + ' @' + (e.filename || '') + ':' + (e.lineno || '') + '（已尽力保存，请重启应用）')
   })
   window.addEventListener('unhandledrejection', function (e) {
-    show('Promise错误: ' + ((e.reason && e.reason.message) || e.reason || e.type))
+    flush()
+    show('Promise错误: ' + ((e.reason && e.reason.message) || e.reason || e.type) + '（已尽力保存，请重启应用）')
   })
   document.addEventListener('DOMContentLoaded', function () {
     var w = document.getElementById('welcome')

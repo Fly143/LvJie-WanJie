@@ -54,6 +54,36 @@ export async function runEventTurn(S, EV, userContent, hooks = {}) {
   }
 }
 
+/**
+ * 整轮回滚：恢复 S、历史长度、计数、选项、收束态。
+ * 用于「连正文都没拿到」的失败（解析失败等）——此时这一轮应当当作没发生。
+ * @returns {boolean} 是否真的回滚了
+ */
+export function rollbackTurn(S, EV) {
+  const p = EV && EV._preSnapshot
+  if (!p || !p.S) return false
+  Object.assign(S, p.S)
+  if (Array.isArray(EV.history)) EV.history.length = p.histLen
+  EV.count = p.count
+  EV.options = p.options
+  EV.ended = p.ended
+  EV.resultText = p.resultText
+  EV.changesBrief = null
+  return true
+}
+
+/**
+ * 只恢复 S、保留正文：用于「正文已生成但数据写入失败」。
+ * 玩家已经看到的剧情不撤销，但世界状态回到本轮之前，避免半写脏数据。
+ */
+export function rollbackStateKeepText(S, EV) {
+  const p = EV && EV._preSnapshot
+  if (!p || !p.S) return false
+  Object.assign(S, p.S)
+  EV.changesBrief = null
+  return true
+}
+
 async function runEventTurnInner(S, EV, userContent, hooks = {}) {
   let userText = String(userContent == null ? '' : userContent).slice(0, MAX_USER_LEN)
   // 扩图提示：外出/到达新处所 → 补 new_locations（勿写成 interactables）
@@ -67,6 +97,15 @@ async function runEventTurnInner(S, EV, userContent, hooks = {}) {
   EV.loading = true
   EV.error = ''
   const turn = (EV._turn = (EV._turn || 0) + 1)
+  // 回合快照：失败时整轮撤销（S 深拷贝 + 历史/计数/选项）。只保留 1 份，新回合覆盖。
+  EV._preSnapshot = {
+    S: JSON.parse(JSON.stringify(S)),
+    histLen: EV.history.length,
+    count: EV.count || 0,
+    options: EV.options,
+    ended: EV.ended,
+    resultText: EV.resultText
+  }
   if (hooks.onState) hooks.onState(EV)
 
   const keyObj = resolveKey(S)
@@ -175,8 +214,11 @@ async function runEventTurnInner(S, EV, userContent, hooks = {}) {
       narrative = narrativeFromStream(text) || stripJSONBlock(text)
     }
   } catch (e) {
+    // 解析失败：连正文都没拿到，整轮撤销（含 history 里的 user，避免重复堆积）
+    rollbackTurn(S, EV)
     EV.loading = false
-    EV.error = (e && e.message) || '解析失败'
+    EV.partial = ''
+    EV.error = ((e && e.message) || '解析失败') + '（已撤销本轮）'
     if (hooks.onState) hooks.onState(EV)
     return
   }
@@ -212,7 +254,9 @@ async function runEventTurnInner(S, EV, userContent, hooks = {}) {
         changesBrief = applyChanges(S, json.changes, hooks)
         EV.changesBrief = changesBrief
       } catch (e) {
-        EV.error = '数据写入失败'
+        // 正文已生成，只恢复世界状态，不撤销玩家看到的剧情
+        rollbackStateKeepText(S, EV)
+        EV.error = '数据写入失败，已恢复原状态'
       }
       setLastEventText(S, narrative)
     }
@@ -250,7 +294,9 @@ async function runEventTurnInner(S, EV, userContent, hooks = {}) {
         EV.changesBrief = changesBrief
         gotData = true
       } catch (e) {
-        applyErr = '数据写入失败'
+        // 正文已生成，只恢复世界状态
+        rollbackStateKeepText(S, EV)
+        applyErr = '数据写入失败，已恢复原状态'
       }
     }
     // 补出合同（选项/收束/数据任一）即视为数据块已补回，不算空转
@@ -311,8 +357,10 @@ async function runEventTurnInner(S, EV, userContent, hooks = {}) {
     if (hooks.onDone) hooks.onDone(EV, changesBrief)
     if (hooks.onState) hooks.onState(EV)
   } catch (e) {
+    // 处理阶段异常（渲染/hooks 等）：恢复世界状态，保留已生成的正文
+    rollbackStateKeepText(S, EV)
     EV.loading = false
-    EV.error = (e && e.message) || '处理失败'
+    EV.error = ((e && e.message) || '处理失败') + '（已恢复原状态）'
     if (hooks.onState) hooks.onState(EV)
   }
 }
