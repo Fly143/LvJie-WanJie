@@ -6,9 +6,7 @@
 // 注意：Canvas 在 Node 测试环境不可用，所以本模块把「排版数据」与「绘制」
 // 分开：buildShareLayout 是纯函数（可测），drawShareImage 依赖 Canvas。
 
-import { biographyText } from '../engine/biography.js'
 import { boardView } from '../engine/board.js'
-import { ageLabel } from '../engine/util.js'
 
 export const SHARE_W = 750
 export const SHARE_H = 1000
@@ -205,4 +203,3 @@ export function boardShareImage(opts = {}) {
   return drawShareImage(buildBoardLayout(null, opts), opts)
 }
 
-export { biographyText, ageLabel }

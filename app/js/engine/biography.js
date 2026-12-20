@@ -141,7 +141,9 @@ export async function generateBiography(S, opts = {}) {
       system,
       user,
       forceJson: true,
-      signal: opts.signal
+      signal: opts.signal,
+      // 死亡结算不能卡太久：20 秒拿不到就走模板兜底
+      timeoutMs: 20000
     })
     if (r && r.ok && r.text) {
       const json = extractJSON(r.text)
