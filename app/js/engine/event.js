@@ -2,7 +2,7 @@
 import { buildSystemPrompt } from './prompt.js'
 import { callLLM, extractGameJSON, narrativeFromStream } from './llm-bridge.js'
 import { stripOptPrefix } from './util.js'
-import { applyChanges, syncGiftsWithNarrative } from './changes.js'
+import { applyChanges, syncGiftsWithNarrative, giftAcceptedAt, extractGiftNames } from './changes.js'
 import { loadPlayerKeys } from './state.js'
 import { MAX_EVENT_CHOICES } from './constants.js'
 
@@ -319,7 +319,6 @@ async function runEventTurnInner(S, EV, userContent, hooks = {}) {
 
 export function endEvent(EV) {
   if (!EV) return
-  EV._endedByUser = true
   EV.ended = true
   EV.loading = false
   EV._busy = false
@@ -347,11 +346,15 @@ function unwrapNarrative(s) {
   return t
 }
 
+// 历史裁剪：chat/completions 无状态，模型记忆全靠这里回放；
+// 但全量回放会让长会话的上下文与成本线性膨胀，故只保留最近 N 轮（user+assistant 成对）。
+const MAX_HISTORY_TURNS = 12
+
 function trimHistory(history) {
-  // 传完整上下文：chat/completions 无状态，模型记忆全靠这里回放
-  // 若上游窗口不够，由模型/网关自行截断或报错
   const arr = Array.isArray(history) ? history : []
-  return arr
+  const keep = MAX_HISTORY_TURNS * 2
+  if (arr.length <= keep) return arr
+  return arr.slice(-keep)
 }
 
 function normalizeText(t) {
@@ -542,7 +545,6 @@ function inferLite(narrative) {
   }
   const s = String(narrative || '')
   const ch = {}
-  const cn = { 一:1, 两:2, 二:2, 三:3, 四:4, 五:5, 六:6, 七:7, 八:8, 九:9, 十:10, 十一:11, 十二:12, 十三:13, 十五:15, 二十:20, 三十:30, 五十:50, 一百:100, 两百:200, 一千:1000 }
   const re = /([0-9]+|十[一二三]?|[一二两三四五六七八九十百]+)\s*(枚|个)?\s*(银币|金币|铜钱|现金|灵石)/g
   let m
   let sum = 0

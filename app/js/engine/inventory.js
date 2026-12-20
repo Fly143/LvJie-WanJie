@@ -12,6 +12,9 @@ export function findItem(S, name) {
   return S.inventory.find(x => x.name === name)
 }
 
+// 背包条目总量上限：超出时淘汰「未装备、价值与数量最低」的一条
+export const MAX_INVENTORY = 200
+
 export function addItem(S, it, n) {
   if (!it || !it.name) return
   const count = Math.max(1, Math.round(Number(n) || 1))
@@ -19,8 +22,20 @@ export function addItem(S, it, n) {
   const ex = S.inventory.find(x =>
     x.name === it.name && x.type === type && x.grade === it.grade && x.realm_index === it.realm_index
   )
-  if (ex) ex.count += count
-  else S.inventory.push(Object.assign({ name: '未知物品', desc: '', count: 1, type: 'special', equipped: false }, it, { type, count }))
+  if (ex) { ex.count += count; return }
+  S.inventory.push(Object.assign({ name: '未知物品', desc: '', count: 1, type: 'special', equipped: false }, it, { type, count }))
+  if (S.inventory.length > MAX_INVENTORY) {
+    let worst = -1
+    let worstScore = Infinity
+    for (let i = 0; i < S.inventory.length; i++) {
+      const x = S.inventory[i]
+      if (!x || x.equipped) continue
+      const score = (Number(x.price) || 0) + (Number(x.count) || 0)
+      if (score < worstScore) { worstScore = score; worst = i }
+    }
+    // 全都装备着时不淘汰（宁可短时超限，也不丢玩家装备）
+    if (worst >= 0) S.inventory.splice(worst, 1)
+  }
 }
 
 export function itemMatches(a, b) {

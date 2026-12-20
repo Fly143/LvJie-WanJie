@@ -42,8 +42,19 @@ export function getPackNow() {
   return getPack((app.S && app.S.worldview) || app.selectedPack)
 }
 
+// 存档失败节流：同一原因 30 秒内只提示一次，避免每回合刷屏
+let _saveFailWarnedAt = 0
 export function save() {
-  if (app.S) saveGame(app.S)
+  if (!app.S) return false
+  const ok = saveGame(app.S)
+  if (!ok) {
+    const now = Date.now()
+    if (now - _saveFailWarnedAt > 30000) {
+      _saveFailWarnedAt = now
+      try { toast(t('saveFailed'), 5000) } catch (e) { /* ignore */ }
+    }
+  }
+  return ok
 }
 
 export function setTab(t) {

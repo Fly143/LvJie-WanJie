@@ -1,4 +1,5 @@
 // 弹窗 / toast
+import { esc } from '../engine/util.js'
 
 export function openModal(html) {
   const box = document.getElementById('modals')
@@ -28,11 +29,11 @@ export function confirmModal(message, { okText, cancelText, title } = {}) {
     // 文案默认按纯文本转义，防 LLM/存档字段 XSS；确需 HTML 用 confirmModalHtml
     mask.innerHTML = `
       <div class="modal" style="max-width:360px;text-align:center">
-        ${title ? `<h2 style="font-size:18px;margin-bottom:8px">${escapeText(title)}</h2>` : ''}
-        <p style="color:var(--text);font-size:15px;line-height:1.55;margin:8px 0 18px">${escapeText(message)}</p>
+        ${title ? `<h2 style="font-size:18px;margin-bottom:8px">${esc(title)}</h2>` : ''}
+        <p style="color:var(--text);font-size:15px;line-height:1.55;margin:8px 0 18px">${esc(message)}</p>
         <div class="btn-row" style="justify-content:center">
-          <button class="btn" type="button" data-close>${escapeText(cancel)}</button>
-          <button class="btn btn-gold" type="button" data-ok>${escapeText(ok)}</button>
+          <button class="btn" type="button" data-close>${esc(cancel)}</button>
+          <button class="btn btn-gold" type="button" data-ok>${esc(ok)}</button>
         </div>
       </div>
     `
@@ -70,7 +71,7 @@ export function closeModal(mask) {
 
 // toast 默认按纯文本渲染，防 LLM/存档字段 XSS；需要 HTML 时用 toastHtml（调用方必须先 esc）
 export function toast(msg, ms) {
-  toastHtml(escapeText(msg), ms)
+  toastHtml(esc(msg), ms)
 }
 
 export function toastHtml(html, ms) {
@@ -86,7 +87,7 @@ export function toastHtml(html, ms) {
 }
 
 export function centerToast(msg, ms) {
-  centerToastHtml(escapeText(msg), ms)
+  centerToastHtml(esc(msg), ms)
 }
 
 export function centerToastHtml(html, ms) {
@@ -103,13 +104,4 @@ export function centerToastHtml(html, ms) {
     el.classList.add('fade')
     setTimeout(() => el.remove(), 700)
   }, ms || 2600)
-}
-
-function escapeText(v) {
-  return String(v == null ? '' : v)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;')
 }

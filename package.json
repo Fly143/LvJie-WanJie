@@ -16,6 +16,7 @@
     "smoke:npc": "node scripts/smoke-npc.mjs",
     "smoke:quest": "node scripts/smoke-quest.mjs",
     "smoke:keys": "node scripts/smoke-keyprofile.mjs",
+    "smoke:changes": "node scripts/smoke-changes.mjs",
     "smoke:party": "node scripts/smoke-party.mjs",
     "smoke:llm": "node scripts/llm-endpoints.mjs",
     "smoke:stage": "node scripts/stage-smoke.js",

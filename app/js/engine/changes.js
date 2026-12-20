@@ -33,7 +33,10 @@ export const CHANGE_CAPS = {
   favor_abs: 80,
   skill_abs: 200,
   power_abs: 1_000_000,
-  faction_rep_abs: 500
+  faction_rep_abs: 500,
+  // 存档总量上限（防长存档无限膨胀；超出按「保留最重要」淘汰）
+  // 背包上限在 inventory.js 的 MAX_INVENTORY（避免跨模块循环依赖）
+  max_friends: 60
 }
 
 function capAbs(v, lim) {
@@ -46,6 +49,14 @@ function capAbs(v, lim) {
 function capCount(v, lim) {
   const n = Math.round(Number(v) || 0)
   return Math.max(0, Math.min(lim, n))
+}
+
+/** 好友保留优先级：已婚/同行 > 好感高 > 新认识（索引大者略优先） */
+function friendKeepScore(f, i) {
+  return (f && f.married ? 1000 : 0)
+    + (f && f.party ? 100 : 0)
+    + Math.max(0, Math.min(80, Number(f && f.favor) || 0))
+    + i * 0.001
 }
 
 /**
@@ -292,6 +303,17 @@ export function applyChanges(S, ch, hooks = {}) {
     }
   }
 
+  // 总量上限：超出时按保留优先级淘汰（配偶/同行者不会被淘汰）
+  if (Array.isArray(S.friends) && S.friends.length > CHANGE_CAPS.max_friends) {
+    S.friends = S.friends
+      .map((f, i) => ({ f, i, score: friendKeepScore(f, i) }))
+      .sort((a, b) => (b.score - a.score) || (b.i - a.i))
+      .slice(0, CHANGE_CAPS.max_friends)
+      .sort((a, b) => a.i - b.i)
+      .map(x => x.f)
+    S.spouses = (S.friends || []).filter(x => x && x.married).map(x => x.name)
+  }
+
   if (Array.isArray(ch.remove_friends)) {
     for (const n of ch.remove_friends.slice(0, 8)) {
       const gone = S.friends.filter(f => f.name === n)
@@ -370,7 +392,7 @@ const GIFT_REFUSE_HARD_RE = /(?:没接|没有接|未接|不接|没敢接|不肯�
 /** 客套推辞（软）：仅当后文没有明确「收下」时才算拒绝（"推辞一番还是收了"要算获得） */
 const GIFT_REFUSE_SOFT_RE = /(?:推辞|推却|推让|客套|你摇头|你摆手|连连摆手)/
 /** 「还在征询/许诺/展示」：东西没给到手（命中分句判定；"若你赢了便送你""推到你面前"不算） */
-const GIFT_OFFER_RE = /(?:若|如若|如果|只要|倘若|假使|要是)[^「“]{0,14}(?:送|给|塞|递|交|赠)|想(?:给|送|塞|交)|打算(?:给|送|塞|交)|待你|等你(?:回来|赢|胜|到|练成|突破)|要不要|要吗|可好|可要|收不收|任你(?:取|拿|选)|你说了算|推到你面前|递到你面前|放到你面前|放在你面前|摆在你面前|捧到你面前|(?:亮|取)出[^，。]{0,8}(?:给你看|示意|晃了晃)|吗[？?]|[？?]/
+const GIFT_OFFER_RE = /(?:若|如若|如果|只要|倘若|假使|要是)[^「“]{0,14}(?:送|给|塞|递|交|赠)|(?:明日|明天|改日|来日|下次|以后|日后)[^「“]{0,10}(?:送|给|塞|递|交|赠)|想(?:给|送|塞|交)|打算(?:给|送|塞|交)|待你|等你(?:回来|赢|胜|到|练成|突破)|要不要|要吗|可好|可要|收不收|任你(?:取|拿|选)|你说了算|推到你面前|递到你面前|放到你面前|放在你面前|摆在你面前|捧到你面前|(?:亮|取)出[^，。]{0,8}(?:给你看|示意|晃了晃)|吗[？?]|[？?]/
 /** 上一分句是条件许诺 → 东西还没到手（窄集合，避免"等你半天"这类误伤） */
 const GIFT_OFFER_PREV_RE = /(?:若|如若|如果|只要|倘若|假使|要是)[^「“]{0,14}(?:便|就|则|送|给|塞|递|交|赠)|想(?:给|送|塞|交)|打算(?:给|送|塞|交)|待你|等你(?:回来|赢|胜|到|练成|突破)/
 /** 下一分句在征询意见 → 还没到手 */

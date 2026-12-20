@@ -29,6 +29,42 @@ const TALENT_BLOCK = {
 - 危险与代价从重，但绝不可直接杀死玩家或陷入死局。`
 }
 
+// —— 提示词侧截断：长存档下防 token 无限膨胀 ——
+// 与存储侧上限（changes.js 的 max_friends / inventory.js 的 MAX_INVENTORY）配合，
+// 存储留全量供界面用，提示词只带最相关的一部分。
+
+/** 背包入提示词：装备优先，其次价值高，最多 40 条 */
+function promptInventory(list) {
+  return (Array.isArray(list) ? list : [])
+    .map((x, i) => ({ x, i }))
+    .sort((a, b) => ((b.x && b.x.equipped ? 1 : 0) - (a.x && a.x.equipped ? 1 : 0))
+      || ((Number(b.x && b.x.price) || 0) - (Number(a.x && a.x.price) || 0))
+      || (a.i - b.i))
+    .slice(0, 40)
+    .map(o => o.x)
+}
+
+/** 任务入提示词：进行中优先，最多 8 条 */
+function promptQuests(list) {
+  const arr = Array.isArray(list) ? list : []
+  const active = arr.filter(q => q && q.status === 'active')
+  const rest = arr.filter(q => !q || q.status !== 'active')
+  return active.concat(rest).slice(0, 8)
+}
+
+/** 好友入提示词：已婚/同行优先，其次好感高，最多 12 条 */
+function promptFriends(list) {
+  const score = (f) => (f && f.married ? 1000 : 0)
+    + (f && f.party ? 100 : 0)
+    + Math.max(0, Math.min(80, Number(f && f.favor) || 0))
+  return (Array.isArray(list) ? list : [])
+    .map((f, i) => ({ f, i }))
+    .sort((a, b) => (score(b.f) - score(a.f)) || (b.i - a.i))
+    .slice(0, 12)
+    .sort((a, b) => a.i - b.i)
+    .map(o => o.f)
+}
+
 export function buildSystemPrompt(S, opts = {}) {
   const pack = packOf(S)
   const loc = curLoc(S) || {
@@ -76,7 +112,7 @@ export function buildSystemPrompt(S, opts = {}) {
       层数: m.level + '/' + m.levels,
       品级: m.grade
     })),
-    背包: S.inventory.map(x => ({
+    背包: promptInventory(S.inventory).map(x => ({
       name: x.name, desc: x.desc, count: x.count, type: x.type,
       realm_index: x.realm_index, grade: x.grade, price: x.price,
       usable: x.usable, use_effect: x.use_effect
@@ -84,7 +120,7 @@ export function buildSystemPrompt(S, opts = {}) {
     亲密关系: (S.friends || []).filter(f => f.married).map(f => ({
       name: f.name, rank: f.realm, 关系: f.married === 'wife' ? '女伴侣' : f.married === 'husband' ? '男伴侣' : f.married === 'concubine' ? '次要伴侣' : '熟人'
     })),
-    委托任务: (S.quests || []).map(q => ({
+    委托任务: promptQuests(S.quests).map(q => ({
       title: q.title,
       status: q.status === 'done' ? '已完成' : q.status === 'failed' ? '失败' : '进行中',
       from: q.from || '',
@@ -108,7 +144,7 @@ export function buildSystemPrompt(S, opts = {}) {
   }
 
   const recentEvents = [...S.bigEvents.slice(-3), ...S.smallEvents.slice(-5)]
-  const friendsInfo = (S.friends || []).map(f => ({
+  const friendsInfo = promptFriends(S.friends).map(f => ({
     name: f.name, rank: f.realm, gender: f.gender,
     关系: f.married === 'wife' ? '女伴侣' : f.married === 'husband' ? '男伴侣' : f.married === 'concubine' ? '次要伴侣' : '熟人',
     好感度: f.favor,
