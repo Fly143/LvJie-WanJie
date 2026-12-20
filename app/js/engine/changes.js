@@ -48,6 +48,35 @@ function capAbs(v, lim) {
   return n
 }
 
+/**
+ * NPC 重名处理：同名时加序号后缀（李明 → 李明·二 → 李明·三）。
+ * 只对「新创建」生效；已存在同名条目会走「更新」分支，不在此列。
+ */
+export function uniqueNpcName(S, rawName) {
+  // 注意：normText 只截断不 trim，这里必须自己 trim，否则「  李明  」会变成独立名字
+  const base = String(rawName == null ? '' : rawName).trim().slice(0, FRIEND_TEXT_CAPS.realm)
+  if (!base) return ''
+  const names = new Set((S.friends || []).filter(Boolean).map(x => String(x.name || '')))
+  // 同时避开地图上的常驻人物，防止与场景 NPC 撞名
+  for (const loc of (S.map || [])) {
+    for (const p of (loc && loc.people) || []) {
+      if (p && p.name) names.add(String(p.name))
+    }
+  }
+  if (!names.has(base)) return base
+  const CN = ['二', '三', '四', '五', '六', '七', '八', '九', '十']
+  for (let i = 0; i < CN.length; i++) {
+    const cand = base + '·' + CN[i]
+    if (!names.has(cand)) return cand
+  }
+  // 兜底：数字后缀
+  for (let i = 2; i < 99; i++) {
+    const cand = base + '·' + i
+    if (!names.has(cand)) return cand
+  }
+  return base + '·' + Date.now() % 1000
+}
+
 function capCount(v, lim) {
   const n = Math.round(Number(v) || 0)
   return Math.max(0, Math.min(lim, n))
@@ -247,8 +276,10 @@ export function applyChanges(S, ch, hooks = {}) {
       let f = S.friends.find(x => x.name === raw.name)
       const rankStr = normText(raw.realm || raw.rank || tierLabel(S), FRIEND_TEXT_CAPS.realm)
       if (!f) {
+        // 新创建：重名自动加后缀（避免「同一个人在不同事件里身份不一致」）
+        const uniq = uniqueNpcName(S, raw.name)
         f = {
-          name: String(raw.name),
+          name: uniq,
           realm: rankStr,
           gender: normGender(raw.gender),
           ageDays: raw.age_days != null ? Math.max(0, Math.round(Number(raw.age_days) || 0))

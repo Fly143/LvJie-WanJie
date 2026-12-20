@@ -26,6 +26,7 @@
     "smoke:artifact": "node scripts/smoke-artifact.mjs",
     "smoke:legacy": "node scripts/smoke-legacy.mjs",
     "smoke:errors": "node scripts/smoke-errors.mjs",
+    "smoke:npcname": "node scripts/smoke-npcname.mjs",
     "smoke:party": "node scripts/smoke-party.mjs",
     "smoke:llm": "node scripts/llm-endpoints.mjs",
     "smoke:stage": "node scripts/stage-smoke.js",
