@@ -7,6 +7,7 @@ import { packOf, tierLabel } from './progression.js'
 import { syncReverseRelations } from './npc-memory.js'
 import { forceDivorce, syncFavorToRelations } from './marriage.js'
 import { normalizeRelType, addFriendHistory, advanceFriendDays, maybeTriggerLifeEvents } from './npc-memory.js'
+import { applyDaoField } from './dao.js'
 import { applyQuestChanges } from './quests.js'
 import { normalizeUseEffect } from './worldpack.js'
 import { syncPartyTo } from './party.js'
@@ -116,6 +117,13 @@ export function applyChanges(S, ch, hooks = {}) {
       advanceFriendDays(S, _deltaAge) // 同伴/已结识 NPC 一起变老（含 ageDays 补齐）
       for (const ev of maybeTriggerLifeEvents(S, _deltaAge)) minor.push(`人生 · ${ev.title}`)
       minor.push(`年龄 ${_deltaAge > 0 ? '+' : ''}${_deltaAge} 天`)
+    }
+  }
+
+  // 道途：AI 声明玩家行为契合某理念时开启/延续（超 40 年不循则消退）
+  if (ch.dao != null || ch.daos != null) {
+    for (const d of applyDaoField(S, ch.dao != null ? ch.dao : ch.daos)) {
+      minor.push(`道途 · ${d.name}（${d.years} 年）`)
     }
   }
 

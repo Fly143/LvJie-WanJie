@@ -13,6 +13,7 @@ import { sanitizeManualData, manualDesc, forgetOldTechniques } from '../engine/t
 import { relationLines, addFriendHistory, friendRecentLines } from '../engine/npc-memory.js'
 import { setParty, isParty, partyMembers, partyDays, canInteractToday, partyInteract, dismissAll, originOf } from '../engine/party.js'
 import { removeFriend, restoreFriend, breakRelation, discardItem, removeLocation, setRealm, listActiveFriends, listRemovedFriends } from '../engine/edit.js'
+import { daoSummary, currentMood } from '../engine/dao.js'
 import { questMarkers, questStatusLabel } from '../engine/quests.js'
 import { propose, divorce, canPropose, showPropose, genderMatchesPref, marriageEnabled, proposeWord, divorceWord, spouseLabel, spouseWord, marriedList, PROPOSE_MIN_FAVOR, addGrudge, removeGrudge } from '../engine/marriage.js'
 
@@ -442,6 +443,14 @@ export function renderProfile(app, api) {
           <button class="btn btn-sm" data-fixrealm="1" type="button">${t('fixRealm')}</button>
         </span>
       </div>
+      ${(() => {
+        const _dao = daoSummary(S)
+        const _mood = currentMood(S)
+        if (!_dao && !_mood) return ''
+        return `
+        ${_dao ? `<div class="row" style="display:flex;margin-top:4px;gap:8px"><span style="color:var(--dim);flex-shrink:0">${t('daoTitle')}</span><span style="color:var(--accent)">${esc(_dao)}</span></div>` : ''}
+        ${_mood ? `<div class="row" style="display:flex;margin-top:2px;gap:8px"><span style="color:var(--dim);flex-shrink:0">${t('moodTitle')}</span><span>${esc(_mood.name)}</span></div>` : ''}`
+      })()}
       <div class="row" style="display:flex;justify-content:space-between">
         <span style="color:var(--dim)">${esc(pack.lexicon.progress)}</span>
         <b>${fmtNum(S.progress)} / ${fmtNum(req)}</b>

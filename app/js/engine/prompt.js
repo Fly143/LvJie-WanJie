@@ -7,6 +7,7 @@ import { fmtNum, ageLabel } from './util.js'
 import { MAX_EVENT_CHOICES, langPack } from './constants.js'
 import { skillLabel } from './skills.js'
 import { npcFocusFromTexts, friendRecentLines } from './npc-memory.js'
+import { daoSummary, moodPrompt } from './dao.js'
 import { partyBrief } from './party.js'
 
 const TALENT_BLOCK = {
@@ -222,6 +223,11 @@ export function buildSystemPrompt(S, opts = {}) {
     ? buildChallengeContract({ S, loc, myPower, styleKey, cheatOn, powerLabel: ui.powerLabel, progName, moneyMain: moneyNames.main })
     : ''
 
+  // 道途 / 意境：只做语气与选择倾向的引导，不改成数值
+  const _dao = daoSummary(S)
+  const daoBlock = _dao ? `- **道途**：你长期践行「${_dao}」。叙事须体现这一倾向——靠选择与语气，不要喊口号。\n` : ''
+  const moodBlock = moodPrompt(S) ? `- ${moodPrompt(S)}\n` : ''
+
   return `你是开放世界游戏《${pack.gameTitle || '旅界'}》的叙事引擎。你只负责：写给玩家看的剧情、推进事件、用 JSON 声明数据变化。
 
 【输出合同】（最高优先级，违反即整次作废）
@@ -243,6 +249,7 @@ export function buildSystemPrompt(S, opts = {}) {
 - 尊重玩家合理意愿；荒诞操作用幽默驳回且数据不变。
 - 称呼随性别：男/女一致，未设定用「你/阁下」。
 - **人物同一性**：同一事件内人物名字/身份/称谓不得改变或互换；上文叫「小师妹」就一直叫小师妹，不能中途变成师姐。新人物必须是场景里列出的人或明确新登场。
+${daoBlock}${moodBlock}
 
 【玩法节奏】
 - 对话 2~4 选；寒暄 1 选；对决分出胜负后 0~2 选内收束；不必写满 ${MAX_EVENT_CHOICES} 轮。

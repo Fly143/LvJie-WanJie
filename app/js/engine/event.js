@@ -6,6 +6,7 @@ import { applyChanges, syncGiftsWithNarrative, giftAcceptedAt, extractGiftNames 
 import { loadPlayerKeys } from './state.js'
 import { MAX_EVENT_CHOICES } from './constants.js'
 import { isLifeExpired } from './progression.js'
+import { rollMood, setMood } from './dao.js'
 
 const MAX_USER_LEN = 2000
 // lastEventText 会进存档并被 prompt/changes 读取：无条件截断，防无 JSON 回合无限堆叠
@@ -107,6 +108,7 @@ export function checkLifespan(S, EV) {
     return { warn: true, count: S.death.count }
   }
   S.death.pending = true
+  setMood(S, rollMood())
   EV.death = { ready: true, count: S.death.count }
   return { death: true, count: S.death.count }
 }
@@ -381,6 +383,13 @@ async function runEventTurnInner(S, EV, userContent, hooks = {}) {  let userText
       EV.options = null
     }
 
+    // 突破时偶得意境（影响下一轮叙事语气）
+    try {
+      const beforeTier = EV._preSnapshot && EV._preSnapshot.S ? EV._preSnapshot.S.tierIndex : null
+      if (beforeTier != null && S.tierIndex !== beforeTier && Math.random() < 0.6) {
+        setMood(S, rollMood())
+      }
+    } catch (e) { /* ignore */ }
     checkLifespan(S, EV)
     if (hooks.onDone) hooks.onDone(EV, changesBrief)
     if (hooks.onState) hooks.onState(EV)

@@ -6,6 +6,7 @@
  * @returns {Map<string, object>} 小写名 → 卡片
  */
 import { ageLabel } from './util.js'
+import { decayDao } from './dao.js'
 
 /**
  * 追加一条同伴近况（交谈 / 记忆更新 / 同行起止）。
@@ -48,6 +49,8 @@ export function advanceFriendDays(S, days) {
     f.ageDays = Math.max(0, Math.round(Number(f.ageDays) || 0) + d)
     n++
   }
+  // 道途消退：超 40 年未再循此道则移除（时间推进的统一入口）
+  decayDao(S)
   return n
 }
 

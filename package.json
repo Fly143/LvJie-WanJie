@@ -22,6 +22,7 @@
     "smoke:life": "node scripts/smoke-life.mjs",
     "smoke:bio": "node scripts/smoke-bio.mjs",
     "smoke:roles": "node scripts/smoke-roles.mjs",
+    "smoke:dao": "node scripts/smoke-dao.mjs",
     "smoke:party": "node scripts/smoke-party.mjs",
     "smoke:llm": "node scripts/llm-endpoints.mjs",
     "smoke:stage": "node scripts/stage-smoke.js",
