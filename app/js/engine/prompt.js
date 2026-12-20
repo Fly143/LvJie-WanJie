@@ -58,6 +58,7 @@ function promptFriends(list) {
     + (f && f.party ? 100 : 0)
     + Math.max(0, Math.min(80, Number(f && f.favor) || 0))
   return (Array.isArray(list) ? list : [])
+    .filter(f => f && !f.removed) // 玩家手动移出名录的不进提示词
     .map((f, i) => ({ f, i }))
     .sort((a, b) => (score(b.f) - score(a.f)) || (b.i - a.i))
     .slice(0, 12)

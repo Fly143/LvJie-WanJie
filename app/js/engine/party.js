@@ -18,7 +18,9 @@ export function dayKeyOf(S) {
 }
 
 export function partyMembers(S) {
-  return (S && Array.isArray(S.friends) ? S.friends : []).filter(f => f && f.party === true)
+  // removed = 玩家手动移出名录，不再参与同行与结算
+  return (S && Array.isArray(S.friends) ? S.friends : [])
+    .filter(f => f && !f.removed && f.party === true)
 }
 
 export function partyNames(S) {

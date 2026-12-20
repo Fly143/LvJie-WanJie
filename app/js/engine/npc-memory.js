@@ -59,6 +59,7 @@ export function buildNpcIndex(S) {
     if (!idx.has(key)) idx.set(key, card)
   }
   for (const f of S.friends || []) {
+    if (f && f.removed) continue // 玩家手动移出名录的 NPC 不再进索引
     add(f.name, {
       kind: 'friend',
       name: f.name,

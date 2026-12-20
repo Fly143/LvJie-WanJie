@@ -12,6 +12,7 @@ import { packUi, packFeatures, sceneActionsOf } from '../engine/pack-ui.js'
 import { sanitizeManualData, manualDesc, forgetOldTechniques } from '../engine/techniques.js'
 import { relationLines, addFriendHistory, friendRecentLines } from '../engine/npc-memory.js'
 import { setParty, isParty, partyMembers, partyDays, canInteractToday, partyInteract, dismissAll, originOf } from '../engine/party.js'
+import { removeFriend, restoreFriend, breakRelation, discardItem, removeLocation, setRealm, listActiveFriends, listRemovedFriends } from '../engine/edit.js'
 import { questMarkers, questStatusLabel } from '../engine/quests.js'
 import { propose, divorce, canPropose, showPropose, genderMatchesPref, marriageEnabled, proposeWord, divorceWord, spouseLabel, spouseWord, marriedList, PROPOSE_MIN_FAVOR, addGrudge, removeGrudge } from '../engine/marriage.js'
 
@@ -369,6 +370,7 @@ export function renderMap(app, api) {
                       ${gate ? `<div class="lock">🔒 ${esc(gate)}</div>` : ''}
                     </div>
                     ${cur ? '' : `<button class="btn btn-sm" data-go="${esc(l.name)}" type="button" ${gate ? 'disabled' : ''}>${t('go')}</button>`}
+                    ${(cur || S.map.length <= 1) ? '' : `<button class="btn btn-sm" data-delloc="${esc(l.id)}" type="button" style="color:var(--red)">${t('delLoc')}</button>`}
                   </div>
                 `
               }).join('')}
@@ -387,6 +389,24 @@ export function renderMap(app, api) {
         const car = h.querySelector('.map-caret')
         if (car) car.textContent = body.classList.contains('hide') ? '▸' : '▾'
       }
+    }
+  })
+  // 删除地点（当前所在地与唯一地点不可删）
+  main.querySelectorAll('[data-delloc]').forEach(b => {
+    b.onclick = () => {
+      const id = b.dataset.delloc
+      const loc = (S.map || []).find(l => l && l.id === id)
+      if (!loc) return
+      confirmModal(esc(loc.name), {
+        okText: t('delLoc'),
+        cancelText: t('cancel'),
+        title: t('delLocConfirm')
+      }).then(yes => {
+        if (!yes) return
+        const r = removeLocation(S, id)
+        if (!r.ok) { api.toast(t('delLocFail')); return }
+        api.save(); api.refreshAll(); api.toast(t('delLocDone') + r.name)
+      })
     }
   })
   main.querySelectorAll('[data-go]').forEach(b => {
@@ -415,9 +435,12 @@ export function renderProfile(app, api) {
     <div class="panel">
       <h3>${esc(pack.lexicon.nav.profile)}</h3>
       <div class="pname" style="font-family:STKaiti,KaiTi,serif;font-size:22px;color:var(--accent)">${esc(S.name)}</div>
-      <div class="row" style="display:flex;justify-content:space-between;margin-top:8px">
+      <div class="row" style="display:flex;align-items:center;justify-content:space-between;margin-top:8px;gap:8px">
         <span style="color:var(--dim)">${esc(pack.lexicon.level)}</span>
-        <b style="color:${tierColor(S, S.tierIndex)}">${esc(tierLabel(S))}</b>
+        <span style="display:flex;align-items:center;gap:8px">
+          <b style="color:${tierColor(S, S.tierIndex)}">${esc(tierLabel(S))}</b>
+          <button class="btn btn-sm" data-fixrealm="1" type="button">${t('fixRealm')}</button>
+        </span>
       </div>
       <div class="row" style="display:flex;justify-content:space-between">
         <span style="color:var(--dim)">${esc(pack.lexicon.progress)}</span>
@@ -466,6 +489,36 @@ export function renderProfile(app, api) {
       </div>
     </div>
   `
+  // 修正境界：AI 判定明显出错时的人工兜底
+  const fixBtn = main.querySelector('[data-fixrealm]')
+  if (fixBtn) {
+    fixBtn.onclick = () => {
+      openModal(`
+        <h2>${t('fixRealm')}</h2>
+        <label style="color:var(--dim);font-size:12px">${esc(pack.lexicon.level)}</label>
+        <select id="fr-tier">
+          ${pack.tiers.map((tt, i) => `<option value="${i}" ${i === S.tierIndex ? 'selected' : ''}>${esc(tt.name)}</option>`).join('')}
+        </select>
+        <label style="color:var(--dim);font-size:12px;margin-top:8px">${t('subRealm')}</label>
+        <input id="fr-sub" type="number" min="0" step="1" value="${S.sub || 0}">
+        <div class="btn-row" style="margin-top:10px">
+          <button class="btn btn-gold" id="fr-ok" type="button">${t('okBtn')}</button>
+          <button class="btn" data-close type="button">${t('cancel')}</button>
+        </div>
+      `)
+      const okBtn = document.getElementById('fr-ok')
+      if (okBtn) okBtn.onclick = () => {
+        const tierEl = document.getElementById('fr-tier')
+        const subEl = document.getElementById('fr-sub')
+        const r = setRealm(S, tierEl ? tierEl.value : S.tierIndex, subEl ? subEl.value : S.sub)
+        if (!r.ok) { api.toast(t('realmFixFail')); return }
+        closeModal()
+        api.save()
+        api.refreshAll()
+        api.toast(t('realmFixed'))
+      }
+    }
+  }
 }
 
 export function renderFriends(app, api) {
@@ -486,6 +539,13 @@ export function renderFriends(app, api) {
     }
     return { name: t('unknownLoc'), here: false }
   }
+  // 好友分活跃 / 已移出名录两段（removed 由 edit.js 的修正入口写入）
+  const friendsActive = []
+  const friendsRemoved = []
+  ;(S.friends || []).forEach((f, i) => {
+    if (!f) return
+    (f.removed ? friendsRemoved : friendsActive).push({ f, i })
+  })
   main.innerHTML = `
     <div class="panel">
       <h3>${esc(pack.lexicon.nav.friends)}</h3>
@@ -517,7 +577,7 @@ export function renderFriends(app, api) {
       <div class="ai-note">${t('partyTalkHint')}</div>` : `<div class="empty">${t('partyNone')}</div>`}
       <h3 style="margin-top:16px">${esc(pack.lexicon.nav.friends)}</h3>
       <div class="grid" style="margin-top:12px">
-        ${(S.friends || []).map((f, i) => {
+        ${friendsActive.map(({ f, i }) => {
           const at = friendAt(f)
           return `
           <div class="card">
@@ -538,13 +598,68 @@ export function renderFriends(app, api) {
                 ? `<button class="btn btn-sm" data-divorce="${i}" type="button">${esc(divorceWord(pack))}</button>`
                 : (showPropose(f, pack, S.marriagePref) ? `<button class="btn btn-sm" data-marry="${i}" type="button">💍 ${esc(proposeWord(pack))}</button>` : '')) : ''}
               ${(packFeatures(pack).marriage !== false && f.married) ? `<span class="ctype">${esc(spouseLabel(f, pack))}</span>` : ''}
+              <button class="btn btn-sm" data-breakrel="${i}" type="button">${t('breakRelation')}</button>
+              <button class="btn btn-sm" data-removefriend="${i}" type="button" style="color:var(--red)">${t('removeFromRoster')}</button>
             </div>
           </div>
         `}).join('') || `<div class="empty">${t('noCompanions')}</div>`}
       </div>
+      ${friendsRemoved.length ? `
+      <details style="margin-top:14px">
+        <summary style="cursor:pointer;color:var(--dim);font-size:12px">${t('removedRoster')}（${friendsRemoved.length}）</summary>
+        <div class="grid" style="margin-top:8px">
+        ${friendsRemoved.map(({ f, i }) => `
+          <div class="card" style="opacity:.6">
+            <div class="cname">${esc(f.name)} <span class="ctype">${t('removedBadge')}</span></div>
+            <div class="crealm">${esc(f.realm || '')} · ${t('favor')} ${fmtNum(f.favor || 0)}</div>
+            <div class="cbtn">
+              <button class="btn btn-sm" data-restorefriend="${i}" type="button">${t('restoreToRoster')}</button>
+            </div>
+          </div>`).join('')}
+        </div>
+      </details>` : ''}
       <div class="ai-note">${t('talkDaily')}${esc(pack.lexicon.companion)}${t('talkTimes')} ${MAX_TALK_PER_DAY} ${t('times')}${feat.talkRemote ? t('talkRemoteHint') : t('needSameSceneLong')}</div>
     </div>
   `
+  // —— 玩家修正入口：移出名录 / 恢复 / 绝交 ——
+  main.querySelectorAll('[data-removefriend]').forEach(b => {
+    b.onclick = () => {
+      const f = S.friends[Number(b.dataset.removefriend)]
+      if (!f) return
+      confirmModal(esc(f.name), {
+        okText: t('removeFromRoster'),
+        cancelText: t('cancel'),
+        title: t('removeFromRoster')
+      }).then(yes => {
+        if (!yes) return
+        const r = removeFriend(S, f.name)
+        if (r.ok) { api.save(); api.refreshAll(); api.toast(t('removed') + f.name) }
+      })
+    }
+  })
+  main.querySelectorAll('[data-restorefriend]').forEach(b => {
+    b.onclick = () => {
+      const f = S.friends[Number(b.dataset.restorefriend)]
+      if (!f) return
+      const r = restoreFriend(S, f.name)
+      if (r.ok) { api.save(); api.refreshAll(); api.toast(t('restored') + f.name) }
+    }
+  })
+  main.querySelectorAll('[data-breakrel]').forEach(b => {
+    b.onclick = () => {
+      const f = S.friends[Number(b.dataset.breakrel)]
+      if (!f) return
+      confirmModal(esc(f.name), {
+        okText: t('breakRelation'),
+        cancelText: t('cancel'),
+        title: t('breakRelation')
+      }).then(yes => {
+        if (!yes) return
+        const r = breakRelation(S, f.name)
+        if (r.ok) { api.save(); api.refreshAll(); api.toast(t('broken') + f.name) }
+      })
+    }
+  })
   const nb = document.getElementById('fr-new')
   if (nb) nb.onclick = () => api.startFlow(t('meetFlow'), t('youMeet') + pack.lexicon.companion + '。')
   main.querySelectorAll('[data-grudge]').forEach(b => {
@@ -972,12 +1087,30 @@ export function renderBag(app, api) {
               ${normalizeType(it.type) === 'equip' && it.equipped && (it.grade == null || it.realm_index == null) ? `<span class="ctype" title="${t('noBonusHint')}">${t('noBonus')}</span>` : ''}
               ${normalizeType(it.type) === 'technique' ? `<button class="btn btn-sm" data-learn="${i}" type="button">${t('learnBtn')}</button>` : ''}
               <button class="btn btn-sm" data-sell="${i}" type="button">${t('sellBtn')}</button>
+              <button class="btn btn-sm" data-drop="${i}" type="button" style="color:var(--red)">${t('dropBtn')}</button>
             </div>
           </div>
         `
       }).join('') || `<div class="empty">${t('emptyBag')}</div>`}
     </div>
   `
+  // 丢弃物品（硬删除，需二次确认）
+  main.querySelectorAll('[data-drop]').forEach(b => {
+    b.onclick = () => {
+      const i = Number(b.dataset.drop)
+      const it = S.inventory[i]
+      if (!it) return
+      confirmModal(esc(it.name) + ' ×' + (it.count || 1), {
+        okText: t('dropBtn'),
+        cancelText: t('cancel'),
+        title: t('dropConfirm')
+      }).then(yes => {
+        if (!yes) return
+        const r = discardItem(S, i)
+        if (r.ok) { api.save(); api.refreshAll(); api.toast(t('dropped') + r.name) }
+      })
+    }
+  })
   main.querySelectorAll('[data-equip]').forEach(b => {
     b.onclick = async () => {
       const i = Number(b.dataset.equip)
