@@ -9,7 +9,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Android-blue.svg)](https://github.com/Fly143/LvJie-WanJie/releases)
 [![Release](https://img.shields.io/badge/release-v0.5.6-blue)](https://github.com/Fly143/LvJie-WanJie/releases)
-[![Electron](https://img.shields.io/badge/Electron-33-47848f.svg)](https://www.electronjs.org/)
+[![Electron](https://img.shields.io/badge/Electron-43-47848f.svg)](https://www.electronjs.org/)
 
 Pick a world — Xianxia / Xuanhuan / Wuxia / Workplace / Apocalypse / Western Fantasy — plug in your own LLM API, and play a story that writes and updates game state in real time.
 
@@ -17,47 +17,73 @@ Pick a world — Xianxia / Xuanhuan / Wuxia / Workplace / Apocalypse / Western F
 
 ---
 
+## Contents
+
+- [Features](#features)
+- [Screenshots](#screenshots)
+- [Getting started](#getting-started)
+- [API setup](#api-setup)
+- [Custom worlds](#custom-worlds)
+- [Worlds](#worlds)
+- [Documentation](#documentation)
+- [Notes](#notes)
+- [License](#license)
+
+---
+
 ## Features
 
+**Worlds & storytelling**
 - Six complete world packs: level tables, currencies, scene actions, advancement verbs, theme skins, AI house rules
 - **Custom world packs**: import JSON, or generate a draft from a book title / setting via AI (Welcome → "🛠 Custom World")
-- Bring your own model: Base URL + API Key + model; **chat** / **response** protocols
-- **Built-in free channel**: with no configuration, the app probes upstream free models at startup and works out of the box; your own keys are never overridden
-- Pull model lists from `GET {Base URL}/models`
 - Event loop: actions / options / free text → JSON `changes` auto-applied (money, progress, items, map, companions, quests)
-- Four adjustable AI play-styles: Cheat / Generous / Normal / Hard (switch in Settings; tunes judgment strictness and reward generosity)
-- Trackable quests: accept / complete / fail into the sidebar; rewards write to stats
+- Four adjustable AI play-styles: Cheat / Generous / Normal / Hard (tunes judgment strictness and reward generosity)
+
+**Long-term play**
+- **Life events**: companions experience major life events over their lifetime (gratitude / vendetta / contest / marriage / inner demon), up to 8 per life
+- **Biography**: when lifespan runs out, a biography is written in eight styles across five volumes, exportable as text or a share image
+- **Paths & moods**: consistently acting on a principle opens a path; stop practicing it for 40 years and it fades
+- **Artifact erosion**: equipment has bond / burden / nurture / backlash dimensions — powerful artifacts carry a price
+- **Cross-world legacy**: unfinished business from a previous world follows you into the next
+- **Career records**: permanent stats that survive save deletion (highest realm / longest life / most companions / most paths)
+
+**Companions**
+- Invite companions to follow you across locations; a party panel shows power, days together and recent notes
+- Once-per-day "spar & talk"; companions age as game days pass
+- Character memory: companions and scene NPCs persist; named lookups inject dossiers on demand
+
+**Other**
+- Bring your own model: Base URL + API Key + model; **chat** / **response** protocols
+- **Model roles**: assign different keys to narration / chronicling / world generation (strong model for prose, cheap one for worldgen)
+- Pull model lists from `GET {Base URL}/models`
 - Background music: mp3 and **MIDI** (Web Audio synthesis)
 - Streaming chat; per-turn value circuit breaker; export / import save JSON (keys excluded)
-- Character memory: companions and scene NPCs persist; named lookups inject dossiers on demand
-- **Travel together & party**: invite companions to follow you across locations; a party panel shows party power, days together and recent notes, with a once-per-day "spar & talk"; companions age as game days pass
-- **UI languages**: 简体中文 / 繁體中文 / English / 日本語
 - Per-world save slots; switching worlds loads that world's save
+- **UI languages**: 简体中文 / 繁體中文 / English / 日本語
 - API keys stored encrypted (Desktop safeStorage / Android Keystore), never inside save files
+- **Player correction tools**: remove companions, drop items, delete places, fix realms when AI output is wrong
 
-## Layout
+## Screenshots
 
-| Path | Description |
-|------|-------------|
-| `app/` | Game client (HTML/CSS/ESM JS) |
-| `app/js/engine/` | Engine: saves, progression, inventory, map, prompts, LLM, i18n |
-| `app/js/engine/book-ingest.js` | Whole-book sampling and lore merge |
-| `app/js/engine/book-web.js` | Web research (wikis / setting pages) |
-| `app/js/engine/worldpack.js` | Declarative world-pack schema (validate / draft prompts) |
-| `app/js/engine/custom-packs.js` | Custom pack persistence |
-| `app/js/worldviews/` | Built-in world packs (lexicon / numbers / maps / rules) |
-| `main.js` / `preload.js` | Electron main process / renderer bridge |
-| `android/` | Android WebView shell (shares the `app/` engine) |
-| `runtime/` | Official Electron runtime + synced game files (**not in git**) |
-| `scripts/` | Launch, runtime sync/rebuild, smoke tests |
+<p align="center">
+  <img src="docs/screenshots/pc-scene.png" width="32%" alt="Scene & actions" />
+  <img src="docs/screenshots/pc-map.png" width="32%" alt="World map" />
+  <img src="docs/screenshots/pc-story.png" width="32%" alt="Story generation" />
+</p>
 
-## Run
+## Getting started
 
-### Windows (no build)
+### Windows
 
-Download `LvJie-*-win-x64.zip` from [Releases](https://github.com/Fly143/LvJie-WanJie/releases), unzip, and double-click **`AgentWorlds.exe`**.
+Download `LvJie-*-win-x64.zip` from [Releases](https://github.com/Fly143/LvJie-WanJie/releases), **unzip it completely**, then double-click **`AgentWorlds.exe`**.
 
-### Android (no build)
+> Two executables is expected:
+> - `AgentWorlds.exe` (a few KB) = **launcher shim**: starts normally, and if it exits within a few seconds (Chromium sandbox init fails in some restricted/remote sessions, killing the process before any game code loads), it retries once with `--no-sandbox` — so **double-clicking always works**
+> - `AgentWorlds-core.exe` (200+ MB) = the actual Electron binary (official build, renamed). **Do not double-click this one** — it needs `--no-sandbox`, which is exactly what the shim handles.
+>
+> First run may show "Windows protected your PC": click "More info → Run anyway" (unsigned build).
+
+### Android
 
 Download `LvJie-*-android.apk` from [Releases](https://github.com/Fly143/LvJie-WanJie/releases) and install it, then open **旅界**.
 
@@ -72,38 +98,33 @@ npx electron .
 
 (`electron` is a dev dependency only; the game itself is native ESM with no bundler.)
 
-### Windows from source
-
-```bash
-npm start    # sync app/ → runtime/resources/app/ and launch AgentWorlds.exe
-```
-
-If `runtime/` is missing: `npm run rebuild:runtime` (set `AW_ELECTRON_ZIP` to use a local official Electron zip).
-
-During development, refresh assets only: `npm run sync`
-
 ## API setup
 
-**Works out of the box via the built-in free channel.** On first launch with no configuration, the app fetches the upstream free-model list and probes them in order, using the first one that responds — no API key needed. If a call fails (403/426/429 …) it automatically switches to the next free model (fetching a fresh list first). The free list rotates upstream: the app **fetches the latest list on every start** (and again when the "built-in" panel opens with an empty or >5-minute-old list). **The list comes purely from discovery — no model names are hardcoded**; when the list is unchanged the connection test is skipped (`GET /models` does not use chat quota), and when it changes it probes again. If the list fetch fails, the panel shows why — just retry later.
+> ⚠️ **You need your own API key.** This project runs no proxy channel — every model call goes directly from your key to the upstream provider.
 
-API settings has two modes, switchable at the top:
+In Settings, choose **Custom** and fill in:
 
-| Mode | What it does |
-| --- | --- |
-| **Built-in free** | Pick from the probed free models (defaults to the first working one); "Test channel" re-probes; one tap to enable. Upstream quota is about **100 requests/day** (resets next day); the panel shows how many you have sent today |
-| **Custom** | Your own Base URL / API key / model; multiple saved profiles with switching, plus "Test connection" |
-
-> This channel works by injecting a client fingerprint and is **experimental**: upstream tightening can break it at any time — then just enter your own API key. When the quota runs out (429 `FreeUsageLimitError`) the app states the reason and your usage count and suggests switching to your own key; using your own key is recommended anyway (more stable, more models, no daily cap).
-
-With your own model, in the **Custom** panel:
-
-1. Choose protocol
+1. **Protocol**
    - `chat` → `POST {Base URL}/chat/completions`
    - `response` → `POST {Base URL}/responses`
-2. Fill in Base URL, model name, API Key
-3. Optionally hit **Refresh models** (`GET {Base URL}/models`)
+2. **Base URL**, **model name**, **API Key**
+3. Optionally hit **Refresh models** (`GET {Base URL}/models`) to list what the endpoint supports
+4. Hit **Test connection** (shows latency and the model's reply)
+5. Hit **Save & use**
 
-Existing user configuration is never overridden by the built-in channel. Keys are stored via the platform secure store when available and never written into save JSON.
+Multiple profiles can be saved and switched between. Keys are stored via the platform secure store when available and **never written into save JSON**.
+
+### Model roles
+
+Below the "Saved" panel you can assign a different key to each role:
+
+| Role | Used for | Suggestion |
+| --- | --- | --- |
+| Narration | Main prose | Quality first |
+| Chronicling | Summaries, biography | Cheap & fast |
+| World generation | Map, places | Cheap & fast |
+
+"Follow current" matches the main key (default).
 
 ### One-tap provider presets
 
@@ -115,7 +136,7 @@ The **Custom** panel starts with presets for common providers. One tap will:
 
 | Kind | Provider | Base URL | Default model | Get a key |
 | --- | --- | --- | --- | --- |
-| **Free** | **iFlytek Spark** (free `lite` tier) | `https://spark-api-open.xf-yun.com/v1` | `lite` | https://console.xfyun.cn/services/cbm |
+| **Free tiers** | **iFlytek Spark** (free `lite` tier) | `https://spark-api-open.xf-yun.com/v1` | `lite` | https://console.xfyun.cn/services/cbm |
 | | **Zhipu GLM** (free `glm-4.7-flash`, **needs a non-zero balance**) | `https://open.bigmodel.cn/api/paas/v4` | `glm-4.7-flash` | https://open.bigmodel.cn/usercenter/apikeys |
 | **Other mainstream providers** | Xiaomi MiMo | `https://api.xiaomimimo.com/v1` | `mimo-v2.6-flash` | https://platform.xiaomimimo.com/#/console/api-keys |
 | | DeepSeek | `https://api.deepseek.com/v1` | `deepseek-flash` | https://platform.deepseek.com/api_keys |
@@ -133,7 +154,7 @@ The **Custom** panel starts with presets for common providers. One tap will:
 Welcome screen **🛠 Custom World**:
 
 1. **From a work**: title + setting brief (optional level list) → AI draft
-2. **Full novel**: upload/paste TXT; sample beginning / middle / end chapters → merge lore → draft
+2. **Full novel**: upload / paste TXT; sample beginning / middle / end chapters → merge lore → draft
 3. **Web research**: prefer accessible wikis, optional fallbacks; or paste setting-page URLs
 4. **NPC seeds**: pick main characters from research → 8–12 dossier-backed `map.people` entries
 5. **Paste JSON**: validated against `worldpack.js` before save
@@ -142,7 +163,7 @@ Welcome screen **🛠 Custom World**:
 ## Worlds
 
 | Pack | Advance | Progress | Sample actions |
-|------|---------|----------|----------------|
+| --- | --- | --- | --- |
 | Xianxia | Breakthrough | Cultivation | Travel, hunt demons, meditate |
 | Xuanhuan | Realm break | Spirit power | Explore, challenge, breathe |
 | Wuxia | Refine | Inner force | Roam the jianghu, spar, circulate |
@@ -150,53 +171,22 @@ Welcome screen **🛠 Custom World**:
 | Apocalypse | Evolve | Evo points | Scavenge, hunt, stand watch |
 | Western Fantasy | Rank up | Mana / XP | Adventure, slay, contemplate |
 
-## Build from source
+## Documentation
 
-`master` contains both the **Windows desktop** and **Android** projects.
-
-### Windows executable / portable zip
-
-```bash
-npm install                # optional (electron devDependency)
-npm run rebuild:runtime    # or supply runtime/ yourself
-npm start                  # sync app/ and launch
-# portable zip: pack the whole runtime/ directory
-```
-
-### Android APK
-
-```bash
-node scripts/sync-android.js   # sync app/ into android assets
-cd android
-# requires JDK 17 + Android SDK 35 (JAVA_HOME / ANDROID_HOME)
-gradlew.bat assembleRelease
-# output: android/app/build/outputs/apk/release/app-release.apk
-```
-
-## Scripts
-
-```bash
-npm install           # install deps
-npm start             # sync runtime and launch
-npm run sync          # sync app → runtime/resources/app only
-npm run rebuild:runtime
-npm run smoke:engine
-npm run smoke:book
-npm run smoke:chars
-npm run smoke:npc
-npm run smoke:quest
-npm run smoke:llm
-npm run smoke:stage
-```
+| Document | Contents |
+| --- | --- |
+| [docs/BUILD.md](docs/BUILD.md) | Build guide: requirements, Windows / Android packaging, artifact verification, versioning |
+| [docs/DEVELOPING.md](docs/DEVELOPING.md) | Developer guide: layout, core modules, turn loop, scripts, tests, conventions |
+| [docs/ROADMAP.md](docs/ROADMAP.md) | Development roadmap |
+| [CHANGELOG.md](CHANGELOG.md) | Release notes |
 
 ## Notes
 
-- Progress is stored per world in localStorage; clearing site/app data loses saves
+- Progress is stored per world in localStorage; clearing site / app data loses saves
 - API keys are stored separately and survive deleting a single world save
 - Stories are AI-generated and may contain fiction or errors
+- You need your own API key; all calls go directly to the upstream provider
 
 ## License
 
 [MIT](LICENSE) © Fly143
-
-See [CHANGELOG.md](CHANGELOG.md) for release notes.
