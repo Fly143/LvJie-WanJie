@@ -4,34 +4,11 @@
 // 维护说明：URL 与模型名按各家官方文档核对（2026-09）。改动时请同步更新 howto/keyUrl。
 // 只收录「端点已核实」的服务商；拿不准的一律不加，避免给玩家填错地址。
 //
-// 排序：能免费用的排最前（书生·浦语、讯飞星火、智谱 GLM），其余按主流程度排。
-// 教程详略：只有这三家免费档写细（免费的是哪个模型、要不要充值、充多少）；
+// 排序：能免费用的排最前（讯飞星火、智谱 GLM），其余按主流程度排。
+// 教程详略：免费档写细（免费的是哪个模型、要不要充值、充多少）；
 // 其余家只写标准四步（打开申请页 → 创建并复制 Key → 粘到哪里 → 测试连接），不谈免费政策。
 
 export const PROVIDER_PRESETS = [
-  {
-    id: 'intern',
-    name: '书生（Intern-AI）',
-    tag: '免费',
-    baseUrl: 'https://chat.intern-ai.org.cn/api/v1',
-    model: 'intern-latest',
-    apiStyle: 'chat',
-    // 官方文档只列出 model/messages/n/temperature/top_p/stream/max_tokens/tools，
-    // 不含 response_format：不要给它发 JSON 模式，靠提示词合同 + 补写链兜底。
-    noJsonMode: true,
-    keyUrl: 'https://internlm.intern-ai.org.cn/api/access-token',
-    loginUrl: 'https://sso.openxlab.org.cn/login',
-    models: ['intern-latest', 'intern-s2', 'intern-s1-pro', 'intern-s1', 'intern-s1-mini', 'internvl-latest'],
-    note: 'Intern-AI（上海人工智能实验室）：长期免费开放（第三方整理：约 30 RPM、每月 9000 万 tokens；以平台公告为准）；API Token 有效期 6 个月',
-    howto: [
-      '① 打开 {login} 用手机号注册并登录（书生账号）',
-      '② 登录后打开 API 控制台：{key}',
-      '③ 在控制台点「创建 / 生成 API Token」，复制完整 token（只在首次创建时完整显示一次；有效期 6 个月，失效需重建）',
-      '④ 回到本页，把 token 粘到下面的「API Key」输入框（不用手动加 Bearer 前缀，应用会自己加）',
-      '⑤ 免费范围：整个书生系列都可用。模型默认 intern-latest（官方说明会自动指向最新版，当前为 intern-s2）；想指定版本就在下面「模型」里选，或点「刷新模型列表」从接口拉取全部模型后再选',
-      '⑥ 点「测试连接」验证 → 成功后点「保存并选用」'
-    ]
-  },
   {
     id: 'spark',
     name: '讯飞星火（Spark）',
@@ -265,12 +242,6 @@ export function findPreset(baseUrl) {
   const b = String(baseUrl || '').trim().replace(/\/+$/, '').toLowerCase()
   if (!b) return null
   return PROVIDER_PRESETS.find(p => p.baseUrl.replace(/\/+$/, '').toLowerCase() === b) || null
-}
-
-/** 该端点是否不能收 response_format（JSON 模式） */
-export function noJsonMode(baseUrl) {
-  const p = findPreset(baseUrl)
-  return !!(p && p.noJsonMode)
 }
 
 /** 预设 → 一条可保存的配置（key 由玩家填） */

@@ -115,8 +115,7 @@ The **Custom** panel starts with presets for common providers. One tap will:
 
 | Kind | Provider | Base URL | Default model | Get a key |
 | --- | --- | --- | --- | --- |
-| **Free** | **Intern-AI** | `https://chat.intern-ai.org.cn/api/v1` | `intern-latest` | https://internlm.intern-ai.org.cn/api/access-token |
-| | **iFlytek Spark** (free `lite` tier) | `https://spark-api-open.xf-yun.com/v1` | `lite` | https://console.xfyun.cn/services/cbm |
+| **Free** | **iFlytek Spark** (free `lite` tier) | `https://spark-api-open.xf-yun.com/v1` | `lite` | https://console.xfyun.cn/services/cbm |
 | | **Zhipu GLM** (free `glm-4.7-flash`, **needs a non-zero balance**) | `https://open.bigmodel.cn/api/paas/v4` | `glm-4.7-flash` | https://open.bigmodel.cn/usercenter/apikeys |
 | **Other mainstream providers** | Xiaomi MiMo | `https://api.xiaomimimo.com/v1` | `mimo-v2.6-flash` | https://platform.xiaomimimo.com/#/console/api-keys |
 | | DeepSeek | `https://api.deepseek.com/v1` | `deepseek-flash` | https://platform.deepseek.com/api_keys |
@@ -127,23 +126,7 @@ The **Custom** panel starts with presets for common providers. One tap will:
 | | SenseNova | `https://api.sensenova.cn/compatible-mode/v2` | `SenseChat-5` | https://platform.sensenova.cn/ (then "API Key" in the left menu) |
 | | Tencent Hunyuan (TokenHub) | `https://tokenhub.tencentmaas.com/v1` | `hy3` | https://console.cloud.tencent.com/tokenhub/apikey |
 
-> In the app, only the **three free options (Intern-AI, iFlytek Spark, Zhipu GLM)** carry a detailed free-tier walkthrough: which model is free, whether you need to top up, and how much (e.g. **Zhipu's free Flash tier requires a non-zero balance** — a zero balance returns "insufficient balance"; add any small custom amount via "Finance/Recharge", since the balance is only a gate and free models don't consume it). Every other provider keeps the four standard steps: open the key page → create and copy the key → paste into "API Key" → "Test connection". Quotas follow each vendor's announcements.
-
-#### Intern-AI: getting a key
-
-> Officially free, **recommended first choice** (far more stable than the experimental built-in channel).
-
-1. Open **https://sso.openxlab.org.cn/login** — register and sign in with your phone number
-2. Open the API console: **https://internlm.intern-ai.org.cn/api/access-token**
-3. Click "Create / Generate API Token" and **copy the full token**: it is shown in full only once, and is **valid for 6 months**
-4. In the game: **Settings → 🔑 API → Custom → tap "书生·浦语 (Intern-AI)"**, then paste the token into the "API Key" field (do **not** add a `Bearer` prefix; the app adds it)
-5. **Choosing a model**:
-   - default `intern-latest` — per the docs it always points at the newest model (currently `intern-s2`)
-   - pin a version with the built-in dropdown: `intern-s2` / `intern-s1-pro` / `intern-s1` / `intern-s1-mini` / `internvl-latest`
-   - for the full list hit "**Refresh models**" — it calls the official `GET https://chat.intern-ai.org.cn/api/v1/models` and returns the whole 书生 series
-6. Hit "Test connection" (shows latency and the model's reply) → "Save & use"
-
-> Quota: not documented officially; third-party notes say about **30 RPM, 90M tokens/month** — check their announcements. This endpoint does **not** accept `response_format`, so the app skips that field automatically (the prompt contract plus the recovery chain cover it).
+> In the app, the **free tiers (iFlytek Spark, Zhipu GLM)** carry a detailed free-tier walkthrough: which model is free, whether you need to top up, and how much (e.g. **Zhipu's free Flash tier requires a non-zero balance** — a zero balance returns "insufficient balance"; add any small custom amount via "Finance/Recharge", since the balance is only a gate and free models don't consume it). Every other provider keeps the four standard steps: open the key page → create and copy the key → paste into "API Key" → "Test connection". Quotas follow each vendor's announcements.
 
 ## Custom worlds
 

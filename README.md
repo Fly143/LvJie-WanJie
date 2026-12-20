@@ -132,8 +132,7 @@ API 设置里是两种使用方式，顶部切换：
 
 | 类别 | 服务商 | Base URL | 默认模型 | 申请 Key（点进去创建后复制） |
 | --- | --- | --- | --- | --- |
-| **免费** | **书生（Intern-AI）** | `https://chat.intern-ai.org.cn/api/v1` | `intern-latest` | https://internlm.intern-ai.org.cn/api/access-token |
-| | **讯飞星火（Spark）**（免费档 `lite`） | `https://spark-api-open.xf-yun.com/v1` | `lite` | https://console.xfyun.cn/services/cbm |
+| **免费** | **讯飞星火（Spark）**（免费档 `lite`） | `https://spark-api-open.xf-yun.com/v1` | `lite` | https://console.xfyun.cn/services/cbm |
 | | **智谱（GLM）**（免费档 `glm-4.7-flash`，**需账号有余额**） | `https://open.bigmodel.cn/api/paas/v4` | `glm-4.7-flash` | https://open.bigmodel.cn/usercenter/apikeys |
 | **其他主流服务商** | 小米（MiMo） | `https://api.xiaomimimo.com/v1` | `mimo-v2.6-flash` | https://platform.xiaomimimo.com/#/console/api-keys |
 | | 深度求索（DeepSeek） | `https://api.deepseek.com/v1` | `deepseek-flash` | https://platform.deepseek.com/api_keys |
@@ -144,23 +143,7 @@ API 设置里是两种使用方式，顶部切换：
 | | 商汤日日新（SenseNova） | `https://api.sensenova.cn/compatible-mode/v2` | `SenseChat-5` | https://platform.sensenova.cn/ （登录后左侧「API Key 管理」） |
 | | 腾讯混元（Hunyuan） | `https://tokenhub.tencentmaas.com/v1` | `hy3` | https://console.cloud.tencent.com/tokenhub/apikey |
 
-> 游戏内只有**免费三家（书生·浦语、讯飞星火、智谱 GLM）**写了详细的免费说明：免费的是哪个模型、要不要充值、充多少（例如**智谱的免费 Flash 档要求账号有余额**，余额为 0 会报「余额不足或无可用资源包」，去「财务/充值」用自定义金额充一点点即可，余额只当门槛、用免费模型不扣）。其余服务商只保留标准四步：打开申请页 → 创建并复制 Key → 粘贴到「API Key」→「测试连接」。各家额度以官方公告与定价页为准。
-
-#### 书生·浦语（Intern-AI）申请步骤
-
-> 官方长期免费开放，**推荐作为首选**（比实验性的内置通道稳定得多）。
-
-1. 打开 **https://sso.openxlab.org.cn/login** —— 用手机号注册并登录书生账号
-2. 登录后打开 API 控制台：**https://internlm.intern-ai.org.cn/api/access-token**
-3. 在控制台点「创建 / 生成 API Token」，**复制完整 token**：只在首次创建时完整显示一次，**有效期 6 个月**（失效后需重建）
-4. 回到游戏：**设置 → 🔑 API → 自定义 → 点「书生·浦语（Intern-AI）」**，把 token 粘到「API Key」输入框（**不用手动加 `Bearer`**，应用会自己加）
-5. **选模型**：
-   - 默认 `intern-latest` —— 官方说明它会自动指向最新版（当前为 `intern-s2`）
-   - 想指定版本：预设自带下拉，含 `intern-s2` / `intern-s1-pro` / `intern-s1` / `intern-s1-mini` / `internvl-latest`
-   - 想看全量：点「**刷新模型列表**」——它调用的正是官方 `GET https://chat.intern-ai.org.cn/api/v1/models`，会返回整个书生系列供选择
-6. 点「测试连接」验证（成功会显示耗时与模型回话）→ 点「保存并选用」
-
-> 免费额度：官方文档未标注具体数值，第三方整理约为 **30 RPM、每月 9000 万 tokens**，以平台公告为准。该端点**不支持 `response_format`**，应用会自动跳过该字段（靠提示词输出合同 + 补写链兜底），不会因参数不被支持而反复重试。
+> 游戏内**免费档（讯飞星火、智谱 GLM）**写了详细的免费说明：免费的是哪个模型、要不要充值、充多少（例如**智谱的免费 Flash 档要求账号有余额**，余额为 0 会报「余额不足或无可用资源包」，去「财务/充值」用自定义金额充一点点即可，余额只当门槛、用免费模型不扣）。其余服务商只保留标准四步：打开申请页 → 创建并复制 Key → 粘贴到「API Key」→「测试连接」。各家额度以官方公告与定价页为准。
 
 ## 自定义世界
 

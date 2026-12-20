@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+- **移除内置免费通道（OpenCode Zen 免费档）**：上游已收紧为仅限官方客户端使用——按原指纹方案复刻请求，10 个免费模型全部返回 429 `FreeUsageLimitError`，无指纹裸请求同样被拒，属网关层统一拒绝，指纹伪装彻底失效。删除 `app/js/engine/zen.js`、`scripts/smoke-zen.mjs` 与 `smoke:zen`；`llm.js` 的 `callLLM` 简化为直接单次调用；设置面板从四 tab 改为三 tab（服务商预设 / 已保存 / 自定义接口），默认落地改为「有自定义配置→已保存，否则→服务商预设」；四语 i18n 删除 zen 文案并新增 `builtinRemoved` 下线提示；`state.js` 新增 `stripRetiredBuiltinKeys` 等，启动时清洗旧存档里的 zen 配置并提示一次
+- **移除服务商预设「书生（Intern-AI）」**：预设从 11 家减为 10 家；随之无预设使用 `noJsonMode`，该机制（`providers.js` 的函数与 `llm.js` 的判断）一并移除，端点不支持 `response_format` 时仍由既有的 4xx 重试兜底
+
 ## [0.5.6] - 2026-10-02
 
 ### Changed
