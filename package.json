@@ -24,6 +24,7 @@
     "smoke:roles": "node scripts/smoke-roles.mjs",
     "smoke:dao": "node scripts/smoke-dao.mjs",
     "smoke:artifact": "node scripts/smoke-artifact.mjs",
+    "smoke:legacy": "node scripts/smoke-legacy.mjs",
     "smoke:party": "node scripts/smoke-party.mjs",
     "smoke:llm": "node scripts/llm-endpoints.mjs",
     "smoke:stage": "node scripts/stage-smoke.js",

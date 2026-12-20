@@ -8,6 +8,7 @@ import { syncReverseRelations } from './npc-memory.js'
 import { forceDivorce, syncFavorToRelations } from './marriage.js'
 import { normalizeRelType, addFriendHistory, advanceFriendDays, maybeTriggerLifeEvents } from './npc-memory.js'
 import { applyDaoField } from './dao.js'
+import { addLegacy, claimLegacy } from './legacy.js'
 import { applyQuestChanges } from './quests.js'
 import { normalizeUseEffect } from './worldpack.js'
 import { syncPartyTo } from './party.js'
@@ -118,6 +119,19 @@ export function applyChanges(S, ch, hooks = {}) {
       for (const ev of maybeTriggerLifeEvents(S, _deltaAge)) minor.push(`人生 · ${ev.title}`)
       minor.push(`年龄 ${_deltaAge > 0 ? '+' : ''}${_deltaAge} 天`)
     }
+  }
+
+  // 跨世界残留：AI 可声明新的因果，或认领一条已有残留
+  if (ch.legacy != null) {
+    const items = Array.isArray(ch.legacy) ? ch.legacy : [ch.legacy]
+    for (const raw of items) {
+      const it = addLegacy(S, typeof raw === 'string' ? { text: raw } : raw)
+      if (it) minor.push(`因果 · ${it.type}`)
+    }
+  }
+  if (ch.legacy_trigger != null) {
+    const claimed = claimLegacy(S, typeof ch.legacy_trigger === 'string' ? ch.legacy_trigger : (ch.legacy_trigger && ch.legacy_trigger.text))
+    if (claimed) minor.push(`因果已了 · ${claimed.text}`)
   }
 
   // 道途：AI 声明玩家行为契合某理念时开启/延续（超 40 年不循则消退）

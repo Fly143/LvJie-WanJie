@@ -15,6 +15,7 @@ import { setParty, isParty, partyMembers, partyDays, canInteractToday, partyInte
 import { removeFriend, restoreFriend, breakRelation, discardItem, removeLocation, setRealm, listActiveFriends, listRemovedFriends } from '../engine/edit.js'
 import { daoSummary, currentMood } from '../engine/dao.js'
 import { artifactSummary, nurtureArtifact, artifactUsable } from '../engine/artifact.js'
+import { legacySummary } from '../engine/legacy.js'
 import { questMarkers, questStatusLabel } from '../engine/quests.js'
 import { propose, divorce, canPropose, showPropose, genderMatchesPref, marriageEnabled, proposeWord, divorceWord, spouseLabel, spouseWord, marriedList, PROPOSE_MIN_FAVOR, addGrudge, removeGrudge } from '../engine/marriage.js'
 
@@ -451,6 +452,11 @@ export function renderProfile(app, api) {
         return `
         ${_dao ? `<div class="row" style="display:flex;margin-top:4px;gap:8px"><span style="color:var(--dim);flex-shrink:0">${t('daoTitle')}</span><span style="color:var(--accent)">${esc(_dao)}</span></div>` : ''}
         ${_mood ? `<div class="row" style="display:flex;margin-top:2px;gap:8px"><span style="color:var(--dim);flex-shrink:0">${t('moodTitle')}</span><span>${esc(_mood.name)}</span></div>` : ''}`
+      })()}
+      ${(() => {
+        const _lg = legacySummary(S)
+        if (!_lg) return ''
+        return `<div class="row" style="display:flex;margin-top:2px;gap:8px"><span style="color:var(--dim);flex-shrink:0">${t('legacyTitle')}</span><span style="color:var(--accent)">${esc(_lg)}</span></div>`
       })()}
       <div class="row" style="display:flex;justify-content:space-between">
         <span style="color:var(--dim)">${esc(pack.lexicon.progress)}</span>

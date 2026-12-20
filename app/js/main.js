@@ -15,6 +15,7 @@ import { renderScene, renderMap, renderProfile, renderFriends, renderBag, render
 import { openModal, closeModal, toast, centerToast, toastHtml, centerToastHtml } from './ui/modals.js'
 import { openKeyModal, openHelp } from './ui/settings-panels.js'
 import { maybeShowDeath } from './ui/death.js'
+import { harvestLegacy, commitLegacy } from './engine/legacy.js'
 import { openWorldAuthor } from './ui/world-author.js'
 import { initBgm, playBgm, hydrateCustomBgm, showGamePlay, allBgmTracks, addLocalBgmFiles } from './ui/bgm.js'
 import { BGM_MAP_TRACK, BGM_DEFAULT_TRACK, BGM_DEFAULT_TABS } from './engine/constants.js'
@@ -668,7 +669,18 @@ function startNewGame(name, packId, ageYears) {
     const ageDays = (ageYears != null && ageYears !== '' && isFinite(Number(ageYears)) && Number(ageYears) > 0)
       ? Math.round(Number(ageYears) * 360)
       : undefined
+    // 跨世界残留：换到另一个世界包时，把上一世未了之事沉淀过去（同一世界重开不带）
+    let _legacy = []
+    try {
+      const prev = app.S
+      if (prev && prev.worldview && prev.worldview !== packId) {
+        _legacy = harvestLegacy(prev, { max: 3 })
+      }
+    } catch (e) { _legacy = [] }
     app.S = newGame(name, packId, { ageDays })
+    if (_legacy.length) {
+      try { commitLegacy(app.S, _legacy) } catch (e) { /* ignore */ }
+    }
     try { applyGlobalPrefs(app.S) } catch (e) { /* ignore */ }
     save()
     try { playBgm(app.S.bgmTrack) } catch (e) { /* music optional */ }
