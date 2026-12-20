@@ -8,6 +8,7 @@ import { openModal, closeModal } from './modals.js'
 import { t } from '../engine/i18n.js'
 import { resolveKeyByRole } from '../engine/event.js'
 import { settleLife, beatRecord } from '../engine/board.js'
+import { biographyShareImage } from './share.js'
 import { esc } from '../engine/util.js'
 
 const VOLUME_KEYS = [
@@ -60,6 +61,7 @@ function showBio(app, api, bio) {
     ${body || `<div class="empty">${t('bioEmpty')}</div>`}
     <div class="btn-row" style="margin-top:16px;flex-wrap:wrap">
       <button class="btn btn-sm" id="bio-rewrite" type="button">${t('bioRewrite')}</button>
+      <button class="btn btn-sm" id="bio-share" type="button">${t('shareBtn')}</button>
       <button class="btn btn-sm" id="bio-export" type="button">${t('bioExport')}</button>
       <button class="btn btn-gold" id="bio-end" type="button">${t('bioEnd')}</button>
       <button class="btn" id="bio-later" type="button">${t('bioLater')}</button>
@@ -74,6 +76,20 @@ function showBio(app, api, bio) {
     if (S.death) S.death.bio = next
     try { api.save() } catch (e) { /* ignore */ }
     showBio(app, api, next)
+  }
+
+  const sh = document.getElementById('bio-share')
+  if (sh) sh.onclick = () => {
+    try {
+      const url = biographyShareImage(bio)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = (bio.title || 'biography') + '.png'
+      a.click()
+      api.toast(t('shareSaved'))
+    } catch (e) {
+      api.toast(t('shareFail'))
+    }
   }
 
   const ex = document.getElementById('bio-export')
