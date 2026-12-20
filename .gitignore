@@ -42,3 +42,6 @@ android/app/build/
 android/build/
 android/local.properties
 .smoke-dist/
+
+# Android 资源同步产物（由 scripts/sync-android.js 生成，Gradle preBuild 自动执行，不入库）
+android/app/src/main/assets/www/

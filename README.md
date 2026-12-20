@@ -183,12 +183,17 @@ npm start                  # 同步 app/ 并启动
 ### Android APK
 
 ```bash
-node scripts/sync-android.js   # 把 app/ 同步进 android assets
+# 需 JDK 17+（实测 JDK 21 可用）+ Android SDK 35（compileSdk/targetSdk 35，minSdk 24）
+# 设置 JAVA_HOME；SDK 路径写在 android/local.properties 的 sdk.dir
+
 cd android
-# 需 JDK17 + Android SDK 35（设置 JAVA_HOME / ANDROID_HOME）
-gradlew.bat assembleRelease
-# 产物：android/app/build/outputs/apk/release/app-release.apk
+gradlew.bat assembleRelease     # 产物：app/build/outputs/apk/release/app-release.apk
+gradlew.bat assembleDebug       # 调试包：app/build/outputs/apk/debug/app-debug.apk
 ```
+
+> **`android/app/src/main/assets/www/` 不纳入版本管理**，由 `scripts/sync-android.js` 生成。
+> 已挂到 Gradle `preBuild`，`assembleRelease` / `assembleDebug` 会**自动执行**，无需手动同步。
+> 需要手动同步或检查时见 [`android/README.md`](android/README.md) 的「资源同步」章节。
 
 ## 脚本
 
