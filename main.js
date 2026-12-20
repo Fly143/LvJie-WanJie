@@ -537,7 +537,7 @@ function createWindow() {
           if (open) open.click()
           await sleep(500)
         }
-        const panels = { zen: 'zen-panel', preset: 'preset-panel', saved: 'saved-panel', custom: 'custom-panel' }
+        const panels = { preset: 'preset-panel', saved: 'saved-panel', custom: 'custom-panel' }
         const visible = () => Object.keys(panels).filter(k => {
           const el = document.getElementById(panels[k])
           return el && el.style.display !== 'none'
@@ -550,9 +550,6 @@ function createWindow() {
           const v = visible()
           tabs[k] = (v.length === 1 && v[0] === k) ? 'ok' : (v.join('+') || 'none')
         }
-        document.getElementById('mode-zen').click(); await sleep(40)
-        const zenActiveEl = document.getElementById('k-zen-active')
-        const zenActiveText = zenActiveEl ? String(zenActiveEl.textContent).trim() : ''
         document.getElementById('mode-preset').click(); await sleep(40)
         const presetActiveEl = document.getElementById('k-preset-active')
         const presetActiveText = presetActiveEl ? String(presetActiveEl.textContent).trim() : ''
@@ -596,7 +593,6 @@ function createWindow() {
           })(),
           nativeSelectHidden: !!(sStyle && sStyle.style.display === 'none') && !!bStyle,
           pickerRows: pickerRows,
-          zenActiveText: zenActiveText,
           presetActiveText: presetActiveText,
           savedRows: document.querySelectorAll('.key-row').length
         }

@@ -3,9 +3,8 @@ import { openModal, closeModal, toast, confirmModal } from './modals.js'
 import { normalizeApiKey, endpointOf, maskKey, listModels, testConnection } from '../engine/llm.js'
 import { esc } from '../engine/util.js'
 import { t } from '../engine/i18n.js'
-import { setKeysCache, loadPlayerKeys } from '../engine/state.js'
-import { formDirty, upsertKeyEntry, isZenEntry } from '../engine/keyprofile.js'
-import { ensureZenReady, zenConfig, isZenBase, readZenCache, zenUsageToday, ZEN_BASE, ZEN_KEY, ZEN_NAME, ZEN_DAILY_LIMIT } from '../engine/zen.js'
+import { setKeysCache, loadPlayerKeys, stripRetiredBuiltinKeys, clampKeySelected } from '../engine/state.js'
+import { formDirty, upsertKeyEntry } from '../engine/keyprofile.js'
 import { PROVIDER_PRESETS, presetSteps, findPreset } from '../engine/providers.js'
 import { upgradeSelect, setSelectVisible, openPicker } from './picker.js'
 
@@ -27,9 +26,8 @@ export function openKeyModal(app, { save, refreshAll, mode } = {}) {
   const keys = S && Array.isArray(S.playerKeys) && S.playerKeys.length ? S.playerKeys : (store.keys || [])
   const useStandalone = !(S && Array.isArray(S.playerKeys) && S.playerKeys.length)
 
-  // 「已保存」只列玩家自己添加的接口：内置免费通道在「内置免费」tab 里管理，
-  // 不占用这里（也不会因为换模型而多出一条）
-  const customEntries = keys.map((k, i) => ({ n: normalizeApiKey(k) || k, i })).filter(x => !isZenBase(x.n.baseUrl))
+  // 「已保存」列出玩家自己添加的接口
+  const customEntries = keys.map((k, i) => ({ n: normalizeApiKey(k) || k, i }))
   const savedCount = customEntries.length
   const rows = customEntries.map(({ n, i }) => {
     const style = (n.apiStyle === 'response') ? 'response' : 'chat'
@@ -54,31 +52,19 @@ export function openKeyModal(app, { save, refreshAll, mode } = {}) {
     `
   }).join('')
 
-  // 当前正在使用的那条配置（决定默认 tab / 内置标记 / 内置面板选中项）
+  // 当前正在使用的那条配置（决定默认 tab）
   const active = keys[selected] && normalizeApiKey(keys[selected])
   // 「自定义接口」是一张**空白新增表单**：点「已保存」里的「编辑」才会载入已有配置
   let cur = null
-  const curStyle = (cur && cur.apiStyle === 'response') ? 'response' : 'chat'
+  const curStyle = 'chat'
 
-  // 默认落在哪个 tab：跟随当前配置（内置通道 → 内置免费；有自定义配置 → 已保存；都没有 → 服务商预设）
-  const zenActive = isZenBase(active && active.baseUrl)
-  const initialTab = mode === 'zen' ? 'zen'
-    : mode === 'preset' ? 'preset'
-      : mode === 'saved' || mode === 'custom' ? (mode === 'custom' ? 'custom' : 'saved')
-        : (zenActive ? 'zen' : (keys.length ? 'saved' : 'preset'))
+  // 默认落在哪个 tab：有自定义配置 → 已保存；都没有 → 服务商预设
+  const initialTab = mode === 'preset' ? 'preset'
+    : mode === 'saved' ? 'saved'
+      : mode === 'custom' ? 'custom'
+        : (keys.length ? 'saved' : 'preset')
 
-  // 内置免费面板：模型列表完全来自探测结果（不硬编码任何模型名）
-  const _zc = readZenCache()
-  const _zlist = []
-  for (const m of [].concat(_zc.working || [], _zc.free || [], zenActive && active ? [active.model] : [])) {
-    if (m && !_zlist.includes(m)) _zlist.push(m)
-  }
-  const zenPick = _zc.working || (zenActive && active ? active.model : '') || _zlist[0] || ''
-  const zenOptions = _zlist.map(m => `<option value="${esc(m)}" ${m === zenPick ? 'selected' : ''}>${esc(m)}</option>`).join('')
-  const zenStatusText = _zc.working
-    ? t('zenReady') + _zc.working + (_zc.at ? '（' + new Date(_zc.at).toLocaleTimeString() + '）' : '')
-    : t('zenHint')
-  // 当前在用的配置名（用于在面板里说明「现在用的不是内置通道」）
+  // 当前在用的配置名（用于在面板里说明当前使用的配置）
   const activeName = (active && (active.name || active.model)) || t('unset')
   // 当前正在用的配置是否就是某个服务商预设
   const activePreset = (active && findPreset(active.baseUrl)) || null
@@ -88,7 +74,6 @@ export function openKeyModal(app, { save, refreshAll, mode } = {}) {
     if (!S || useStandalone) {
       persistKeysStandalone(rec, null, rec.key || '')
     } else {
-      // 内置免费通道只保留一条：换模型时更新那一条，不会越存越多
       const r = upsertKeyEntry(S.playerKeys || [], rec)
       S.playerKeys = r.list
       S.selectedKey = r.index
@@ -101,29 +86,9 @@ export function openKeyModal(app, { save, refreshAll, mode } = {}) {
     <h2>${t('apiSettings')}</h2>
     ${globalThis.__AW_KEYS_PLAINTEXT__ === true ? `<div style="margin:8px 0;padding:10px;border:1px solid var(--red);border-radius:8px;color:var(--red);font-size:12px">⚠ 当前环境不支持密钥加密存储（safeStorage 不可用），API Key 以明文保存在本机，请注意设备安全</div>` : ''}
     <div class="btn-row" style="margin-top:8px;flex-wrap:wrap">
-      <button class="btn btn-sm" id="mode-zen" type="button">${t('zenModeFree')}${zenActive ? ' ✓' : ''}</button>
       <button class="btn btn-sm" id="mode-preset" type="button">${t('tabPreset')}</button>
       <button class="btn btn-sm" id="mode-saved" type="button">${t('tabSaved')}${savedCount ? ' (' + savedCount + ')' : ''}</button>
       <button class="btn btn-sm" id="mode-custom" type="button">${t('tabCustom')}</button>
-    </div>
-
-    <div id="zen-panel" style="display:none">
-      <div style="font-size:12px;color:var(--faint);margin-top:10px">${t('zenHint')}</div>
-      <div id="k-zen-active" style="margin-top:8px;padding:8px 10px;border:1px solid var(--line2);border-radius:8px;font-size:12px;color:${zenActive ? 'var(--accent)' : 'var(--dim)'};line-height:1.6">
-        ${zenActive ? '✓ ' + t('zenInUse') + (active && active.model ? '：' + esc(active.model) : '') : t('zenNotInUse') + esc(activeName)}
-      </div>
-      <div id="k-zen-quota" style="margin-top:8px;padding:8px 10px;border:1px solid var(--line2);border-radius:8px;font-size:12px;color:var(--dim);line-height:1.6"></div>
-      <label style="color:var(--dim);font-size:12px;display:block;margin-top:12px">${t('zenModelPick')}</label>
-      <select id="zen-model" style="width:100%;margin-top:6px;background:#0d1526;color:var(--text);border:1px solid var(--line2);border-radius:8px;padding:8px">
-        ${zenOptions}
-      </select>
-      <div style="font-size:12px;color:var(--faint);margin-top:6px" id="k-zen-status">${zenStatusText}</div>
-      <div class="btn-row" style="margin-top:12px">
-        <button class="btn btn-gold" id="k-zen" type="button">${t('zenEnable')}</button>
-        <button class="btn btn-sm" id="k-zen-refresh" type="button">${t('refreshModels')}</button>
-        <button class="btn btn-sm" id="k-zen-test" type="button">${t('testConn')}</button>
-        <button class="btn" data-close type="button">${t('close')}</button>
-      </div>
     </div>
 
     <div id="preset-panel" style="display:none">
@@ -218,7 +183,6 @@ export function openKeyModal(app, { save, refreshAll, mode } = {}) {
   // 统一换成应用内自绘下拉：隐藏原生控件，选择结果照旧写回 select 并派发 change。
   upgradeSelect(selStyle, { title: t('proto') })
   upgradeSelect(modelList, { title: t('model') })
-  upgradeSelect(document.getElementById('zen-model'), { title: t('zenModelPick') })
   upgradeSelect(document.getElementById('k-preset'), { title: t('presetPick') })
   setSelectVisible(modelList, false)
 
@@ -551,7 +515,7 @@ export function openKeyModal(app, { save, refreshAll, mode } = {}) {
         ? ' · ' + r.reply
         : (r.count != null ? ' · ' + r.count + t('modelsN') : '')
       const msg = r.ok
-        ? (t('testOk') + ' · ' + ms + 'ms' + detail + (r.switched ? ' · ' + t('zenReady') + r.switched : ''))
+        ? (t('testOk') + ' · ' + ms + 'ms' + detail)
         : (t('testFail') + (r.error || ''))
       if (testStatus) testStatus.textContent = msg
       toast(msg)
@@ -581,7 +545,7 @@ export function openKeyModal(app, { save, refreshAll, mode } = {}) {
 
   // —— 内置免费 / 自定义 两个模式切换 ——
   // 四个 tab：内置免费 / 服务商预设 / 已保存 / 自定义接口
-  const PANEL_IDS = { zen: 'zen-panel', preset: 'preset-panel', saved: 'saved-panel', custom: 'custom-panel' }
+  const PANEL_IDS = { preset: 'preset-panel', saved: 'saved-panel', custom: 'custom-panel' }
   const panelEls = {}
   const modeBtns = {}
   for (const k of Object.keys(PANEL_IDS)) {
@@ -597,119 +561,6 @@ export function openKeyModal(app, { save, refreshAll, mode } = {}) {
   }
   for (const k of Object.keys(PANEL_IDS)) if (modeBtns[k]) modeBtns[k].onclick = () => setMode(k)
   setMode(initialTab)
-
-  // —— 内置免费通道：探测 / 启用（免费模型会被上游更换，故先探测再取第一个通的） ——
-  const zenStatus = document.getElementById('k-zen-status')
-  const zenModelEl = document.getElementById('zen-model')
-  const zenQuotaEl = document.getElementById('k-zen-quota')
-  const refreshQuota = () => {
-    if (!zenQuotaEl) return
-    zenQuotaEl.innerHTML = '⚡ ' + t('zenQuotaLabel') + ' ' + ZEN_DAILY_LIMIT + ' ' + t('zenPerDay') +
-      t('zenResetNext') + t('zenShared') + ' · ' + t('zenUsedToday') + ' ' + zenUsageToday().count +
-      '<br>' + t('zenQuotaTip')
-  }
-  refreshQuota()
-  const fillZenModels = (list, active) => {
-    if (!zenModelEl) return
-    const arr = []
-    for (const m of [].concat(active || [], list || [])) if (m && !arr.includes(m)) arr.push(m)
-    zenModelEl.innerHTML = arr.map(m => `<option value="${esc(m)}" ${m === active ? 'selected' : ''}>${esc(m)}</option>`).join('')
-  }
-  const runZenProbe = async () => {
-    if (zenStatus) zenStatus.textContent = t('zenProbing')
-    const r = await ensureZenReady({
-      force: true,
-      onStatus: (m) => { if (zenStatus) zenStatus.textContent = m }
-    })
-    refreshQuota()
-    return r
-  }
-  // 打开面板时拉一次名单：没有名单、或名单超过 5 分钟就刷新
-  // —— GET /models 不消耗额度，只有需要重新确认可用模型时才会做连接测试
-  const _zcNow = readZenCache()
-  const _zenStale = !((_zcNow.free || []).length) || (Date.now() - (_zcNow.at || 0) > 5 * 60 * 1000)
-  if (_zenStale) {
-    ensureZenReady({ force: false, onStatus: (m) => { if (zenStatus) zenStatus.textContent = m } })
-      .then((r) => {
-        const err = r && (r.listErr || r.error)
-        if (r && r.ok && r.model) {
-          fillZenModels(readZenCache().free, r.model)
-          if (zenStatus) {
-            zenStatus.textContent = (r.listErr ? t('zenListFail') + r.listErr + ' · ' : '') + t('zenReady') + r.model
-          }
-        } else if (err && zenStatus) {
-          zenStatus.textContent = t('zenListFail') + err
-        }
-      })
-      .catch(() => { /* ignore */ })
-  }
-  const zenBtn = document.getElementById('k-zen')
-  if (zenBtn) {
-    zenBtn.onclick = async () => {
-      let model = (zenModelEl && zenModelEl.value) || ''
-      if (!model) {
-        const r = await runZenProbe()
-        if (!r.ok) {
-          if (zenStatus) zenStatus.textContent = t('zenUnavailable')
-          toast(t('zenUnavailable'))
-          return
-        }
-        model = r.model
-        fillZenModels(readZenCache().free, model)
-      }
-      activate(zenConfig(model))
-      const msg = t('zenEnabled') + model
-      if (zenStatus) zenStatus.textContent = msg
-      toast(msg)
-      closeModal()
-    }
-  }
-  const zenTestBtn = document.getElementById('k-zen-test')
-  if (zenTestBtn) {
-    zenTestBtn.onclick = async () => {
-      let model = (zenModelEl && zenModelEl.value) || ''
-      if (!model) {
-        const probed = await runZenProbe()
-        model = probed.ok ? probed.model : ''
-      }
-      if (!model) {
-        const msg = t('zenUnavailable')
-        if (zenStatus) zenStatus.textContent = msg
-        toast(msg)
-        return
-      }
-      const old = zenTestBtn.textContent
-      zenTestBtn.disabled = true
-      zenTestBtn.textContent = t('testing')
-      try {
-        const r = await testConnection({
-          baseUrl: ZEN_BASE,
-          key: ZEN_KEY,
-          model,
-          apiStyle: 'chat'
-        })
-        const msg = r.ok ? (t('testOk') + model) : (t('testFail') + (r.error || ''))
-        if (zenStatus) zenStatus.textContent = msg
-        toast(msg)
-      } catch (e) {
-        const msg = t('testFail') + ((e && e.message) || '')
-        if (zenStatus) zenStatus.textContent = msg
-        toast(msg)
-      }
-      zenTestBtn.disabled = false
-      zenTestBtn.textContent = old
-    }
-  }
-  const zenRefreshBtn = document.getElementById('k-zen-refresh')
-  if (zenRefreshBtn) {
-    zenRefreshBtn.onclick = async () => {
-      const r = await runZenProbe()
-      const msg = r.ok ? t('fetchedModels') + ' ' + (r.model || '') : t('zenUnavailable')
-      if (zenStatus) zenStatus.textContent = msg
-      if (r.ok) fillZenModels(readZenCache().free, r.model)
-      toast(msg)
-    }
-  }
 
   // 已保存：对当前选中的那条配置测一次连通
   const savedTestBtn = document.getElementById('k-saved-test')
@@ -771,31 +622,9 @@ export function openKeyModal(app, { save, refreshAll, mode } = {}) {
 }
 
 /**
- * 启动时确保「内置免费通道」可用并作为默认。
- * - 已配置用户自己的 Key 且未选中内置通道 → 什么都不做（尊重用户配置）
- * - 否则探测免费模型：通了的第一个写回 Key 库并选中（免费名单会被上游随机更换）
- * @returns {Promise<{ok:boolean, enabled:boolean, model?:string, reason?:string, error?:string}>}
+ * 已下线的内置免费通道（OpenCode Zen）曾在此提供 `ensureBuiltinZenDefault`，
+ * 上游已收紧为仅限官方客户端使用，该通道整体移除。
  */
-export async function ensureBuiltinZenDefault({ onStatus } = {}) {
-  let store
-  try { store = loadKeyStore() } catch (e) { store = { keys: [], selected: 0 } }
-  const keys = Array.isArray(store.keys) ? store.keys.slice() : []
-  const zenIdx = keys.findIndex(k => isZenBase(k && k.baseUrl))
-  const userKeys = keys.filter(k => !isZenBase(k && k.baseUrl))
-  const selectedIsZen = zenIdx >= 0 && Number(store.selected) === zenIdx
-  if (userKeys.length && !selectedIsZen) return { ok: true, enabled: false, reason: 'has-user-key' }
-
-  // 启动自动启用：每次拉名单（/models 不耗额度），名单没变就跳过连接测试，只有名单变了才重新测
-  const r = await ensureZenReady({ force: false, onStatus })
-  if (!r.ok) return { ok: false, enabled: false, error: r.error || '不可用' }
-  const rec = zenConfig(r.model)
-  const next = keys.slice()
-  let idx = next.findIndex(k => isZenBase(k && k.baseUrl))
-  if (idx >= 0) next[idx] = Object.assign({}, next[idx], rec)
-  else { next.push(rec); idx = next.length - 1 }
-  writeKeyStore({ keys: next, selected: idx })
-  return { ok: true, enabled: true, model: r.model, index: idx }
-}
 
 export function openHelp(app) {  const S = app.S
   const pack = S ? (globalThis.__AW_PACKS__[S.worldview]) : null
@@ -869,8 +698,11 @@ function loadKeyStore() {
   // 引擎缓存（hydrate 后）优先，避免两套库不一致
   try {
     const kd = loadPlayerKeys()
-    if (kd && Array.isArray(kd.keys) && kd.keys.length) {
-      _keyStoreCache = { keys: kd.keys.slice(), selected: kd.selected }
+    const kdKeys = (kd && Array.isArray(kd.keys)) ? stripRetiredBuiltinKeys(kd.keys).keys : []
+    if (kdKeys.length) {
+      const d = { keys: kdKeys.slice(), selected: kd && kd.selected }
+      clampKeySelected(d)
+      _keyStoreCache = d
       return _keyStoreCache
     }
   } catch (e) { /* ignore */ }
@@ -879,7 +711,8 @@ function loadKeyStore() {
     const raw = localStorage.getItem('agentworlds_apikeys_v1')
     if (raw) {
       const d = JSON.parse(raw)
-      if (!Array.isArray(d.keys)) d.keys = []
+      d.keys = stripRetiredBuiltinKeys(Array.isArray(d.keys) ? d.keys : []).keys
+      clampKeySelected(d)
       _keyStoreCache = d
       // 宿主可用时把明文一次性迁入加密仓并删除
       if (host && host.save) {

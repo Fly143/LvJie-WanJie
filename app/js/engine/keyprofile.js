@@ -1,9 +1,6 @@
 // API 配置条目：归一化 / 匹配 / 表单改动判定 / 写入列表
 // 纯函数、不依赖 DOM —— 设置面板与冒烟测试共用，保证「切换选用」行为可回归验证
 
-import { isZenBase } from './zen.js'
-import { normalizeApiKey } from './llm.js'
-
 export function normBase(u) {
   return String(u || '').trim().replace(/\/+$/, '')
 }
@@ -20,23 +17,14 @@ export function sameKeyEntry(a, b) {
     && styleOf(a) === styleOf(b)
 }
 
-/** 这条配置是不是「内置免费通道」（内置通道不占用自定义列表） */
-export function isZenEntry(k) {
-  const n = normalizeApiKey(k) || k || {}
-  return isZenBase(n.baseUrl || k.baseUrl)
-}
-
 /**
  * 把一条配置写入列表，返回 { list, index }：
  * - 同 base + model + 协议 → 更新原条目
- * - 内置免费通道（同一个 base）**只保留一条**：切换内置模型时更新那一条，不再新增
- *   （否则每换一次模型就往「已保存」里加一条）
  * - keyInput 为空且指定了 selNow 时，视为「沿用原 Key 的编辑」
  */
 export function upsertKeyEntry(list, rec, { selNow = -1, keyInput = '' } = {}) {
   const arr = Array.isArray(list) ? list.slice() : []
   let idx = arr.findIndex(k => sameKeyEntry(k, rec))
-  if (idx < 0 && isZenEntry(rec)) idx = arr.findIndex(k => isZenEntry(k))
   if (idx < 0 && !keyInput && selNow >= 0 && arr[selNow]) idx = selNow
   if (idx >= 0) {
     const old = arr[idx] || {}

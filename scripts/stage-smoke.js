@@ -98,7 +98,7 @@ else {
   if (!ui.welcomeSettingsKey) uiErrs.push('欢迎页设置里缺少「切换 API Key」')
   if (!ui.welcomeSettingsHelp) uiErrs.push('欢迎页设置里缺少「帮助」')
   if (ui.legacyWelcomeButtons !== 0) uiErrs.push('欢迎页仍有旧的 API/语言/帮助 独立按钮: ' + ui.legacyWelcomeButtons)
-  for (const k of ['zen', 'preset', 'saved', 'custom']) {
+  for (const k of ['preset', 'saved', 'custom']) {
     if (!ui.tabs || ui.tabs[k] !== 'ok') uiErrs.push('tab ' + k + ' 切换异常: ' + (ui.tabs && ui.tabs[k]))
   }
   if (!(ui.presetOptions >= 5)) uiErrs.push('预设下拉选项过少: ' + ui.presetOptions)
@@ -110,7 +110,6 @@ else {
   if (!ui.customEmpty) uiErrs.push('自定义接口表单不应预填内容（应为空白新增表单）')
   if (!ui.nativeSelectHidden) uiErrs.push('原生 select 未隐藏 / 自绘下拉按钮缺失')
   if (!(ui.pickerRows >= 2)) uiErrs.push('自绘下拉弹窗没有列出选项: ' + ui.pickerRows)
-  if (!ui.zenActiveText) uiErrs.push('内置面板缺少「当前是否在用」的说明行')
   if (!ui.presetActiveText) uiErrs.push('预设面板缺少「当前是否在用」的说明行')
 }
 if (uiErrs.length) {

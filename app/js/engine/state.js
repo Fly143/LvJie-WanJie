@@ -101,6 +101,8 @@ export function loadPlayerKeys() {
     if (raw) {
       const d = JSON.parse(raw)
       if (d && Array.isArray(d.keys)) {
+        d.keys = stripRetiredBuiltinKeys(d.keys).keys
+        clampKeySelected(d)
         _keysCache = d
         if (host && host.save) {
           Promise.resolve(host.save(d)).then(() => {
@@ -127,6 +129,8 @@ export async function hydratePlayerKeysFromHost() {
       globalThis.__AW_KEYS_PLAINTEXT__ = res.encrypted === false
     }
     if (d && Array.isArray(d.keys)) {
+      d.keys = stripRetiredBuiltinKeys(d.keys).keys
+      clampKeySelected(d)
       _keysCache = d
       return d
     }
@@ -480,9 +484,44 @@ export function newGame(name, packId, opts = {}) {
   return S
 }
 
+/** 内置免费通道（OpenCode Zen 免费档）已下线：识别旧配置里指向它的条目 */
+export function isRetiredBuiltinBase(url) {
+  const s = String(url || '').trim()
+  if (!s) return false
+  try {
+    const u = new URL(s)
+    return /(^|\.)opencode\.ai$/i.test(u.hostname) && /\/zen(\/|$)/i.test(u.pathname)
+  } catch (e) {
+    return /opencode\.ai\/zen/i.test(s)
+  }
+}
+
+/** 清洗列表里已下线的内置通道条目，返回 { keys, removed } */
+export function stripRetiredBuiltinKeys(keys) {
+  const arr = Array.isArray(keys) ? keys.slice() : []
+  const kept = arr.filter(k => {
+    const b = k && (k.baseUrl || k.url)
+    return !(b && isRetiredBuiltinBase(b))
+  })
+  const removed = arr.length - kept.length
+  if (removed > 0) {
+    try { localStorage.setItem('agentworlds_builtin_removed_v1', '1') } catch (e) { /* ignore */ }
+  }
+  return { keys: kept, removed }
+}
+
+/** 清洗后把 selected 夹回有效范围 */
+export function clampKeySelected(d) {
+  const n = (d && Array.isArray(d.keys)) ? d.keys.length : 0
+  if (!d) return d
+  if (typeof d.selected !== 'number' || !n) d.selected = 0
+  else if (d.selected < 0 || d.selected >= n) d.selected = n - 1
+  return d
+}
+
 export function normalizePlayerKeys(S) {
   if (!S || !Array.isArray(S.playerKeys)) return
-  S.playerKeys = S.playerKeys
+  S.playerKeys = stripRetiredBuiltinKeys(S.playerKeys).keys
     .map(k => {
       if (!k || typeof k !== 'object') return null
       const apiStyle = k.apiStyle === 'response' ? 'response' : 'chat'

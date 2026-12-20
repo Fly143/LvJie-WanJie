@@ -13,12 +13,11 @@ import { startEvent, runEventTurn, endEvent } from './engine/event.js'
 import { applyThemeTokens } from './engine/theme.js'
 import { renderScene, renderMap, renderProfile, renderFriends, renderBag, renderSettings, renderQuests, renderMarriage } from './ui/render.js'
 import { openModal, closeModal, toast, centerToast, toastHtml, centerToastHtml } from './ui/modals.js'
-import { openKeyModal, openHelp, ensureBuiltinZenDefault } from './ui/settings-panels.js'
+import { openKeyModal, openHelp } from './ui/settings-panels.js'
 import { openWorldAuthor } from './ui/world-author.js'
 import { initBgm, playBgm, hydrateCustomBgm, showGamePlay, allBgmTracks, addLocalBgmFiles } from './ui/bgm.js'
 import { BGM_MAP_TRACK, BGM_DEFAULT_TRACK, BGM_DEFAULT_TABS } from './engine/constants.js'
 import { packUi, packFeatures } from './engine/pack-ui.js'
-import { isZenBase, zenUsageToday, ZEN_DAILY_LIMIT } from './engine/zen.js'
 
 export const app = {
   S: null,
@@ -423,25 +422,6 @@ function openWelcomeSettings() {
   if (wh) wh.onclick = () => { closeModal(); openHelp(app) }
 }
 
-/** 欢迎页的内置免费通道提示：额度只有 100 次/天、按 IP 共享，先说清楚 */
-function zenWelcomeHint() {
-  try {
-    const kd = loadPlayerKeys()
-    const keys = (kd && Array.isArray(kd.keys)) ? kd.keys : []
-    const idx = (kd && typeof kd.selected === 'number') ? kd.selected : 0
-    const curKey = keys[idx] || keys[0] || null
-    if (curKey && isZenBase(curKey.baseUrl)) {
-      return `<div class="hint" style="margin-top:6px">⚡ ${t('zenWelcomeLimit')} ${ZEN_DAILY_LIMIT} ${t('zenPerDay')}${t('zenResetNext')}${t('zenShared')} · ${t('zenUsedToday')} ${zenUsageToday().count}${t('zenWelcomeSwitch')}</div>`
-    }
-    if (!keys.length) {
-      return `<div class="hint" style="margin-top:6px">⚡ ${t('zenWelcomeNoApi')}</div>`
-    }
-    return ''
-  } catch (e) {
-    return ''
-  }
-}
-
 function renderWelcome() {  const root = document.getElementById('welcome')
   root.hidden = false
   root.style.display = ''
@@ -515,7 +495,6 @@ function renderWelcome() {  const root = document.getElementById('welcome')
           <button class="btn" id="w-settings" type="button">⚙️ ${t('navSettings')}</button>
         </div>
         <div class="hint">${t('welcomeHint')}</div>
-        ${zenWelcomeHint()}
       </div>
     </div>
   `
@@ -776,36 +755,13 @@ function startApp() {
     setShell('welcome')
     renderWelcome()
   }
-  // 内置免费通道：没有任何配置时自动探测并启用（免费模型会被上游更换，所以启动即探测）
-  autoZenDefault().catch(() => {})
-}
-
-/** 启动时自动启用内置免费通道（已有用户自己的 Key 则不动） */
-async function autoZenDefault() {
-  let r = null
+  // 内置免费通道已下线：若旧配置里留有 zen 条目，提示一次后不再打扰
   try {
-    r = await ensureBuiltinZenDefault({
-      onStatus: (m) => { try { console.log('[zen]', m) } catch (e) { /* ignore */ } }
-    })
-  } catch (e) {
-    return
-  }
-  if (!r) return
-  if (!r.ok) { toast(t('zenUnavailable')); return }
-  if (!r.enabled) return
-  // Key 库已写好；有存档时同步进存档并落盘
-  try {
-    const kd = loadPlayerKeys()
-    if (app.S && kd && Array.isArray(kd.keys) && kd.keys.length) {
-      app.S.playerKeys = kd.keys
-      app.S.selectedKey = typeof kd.selected === 'number' ? kd.selected : 0
-      normalizePlayerKeys(app.S)
-      save()
+    if (localStorage.getItem('agentworlds_builtin_removed_v1') === '1') {
+      localStorage.removeItem('agentworlds_builtin_removed_v1')
+      toast(t('builtinRemoved'), 4500)
     }
   } catch (e) { /* ignore */ }
-  try { refreshAll() } catch (e) { /* ignore */ }
-  if (!app.S) { try { renderWelcome() } catch (e) { /* ignore */ } }  // 欢迎页刷新额度提示
-  toast(t('zenEnabled') + r.model, 2500)
 }
 
 window.addEventListener('beforeunload', () => {

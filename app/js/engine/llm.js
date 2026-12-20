@@ -2,7 +2,6 @@
 // apiStyle: 'chat'     → POST {base}/chat/completions   (OpenAI Chat Completions)
 //           'response' → POST {base}/responses          (OpenAI Responses API)
 // 走 awHost.http（主进程代理）；无宿主时回退 fetch（Node 冒烟）
-import { isZenKey, isZenBase, zenPatchBody, zenHeaders, zenSseAggregate, zenNextModelLive, zenActiveModel, ensureZenReady, writeZenCache, zenAddUsage, zenLimitKind, zenLimitMessage } from './zen.js'
 import { noJsonMode } from './providers.js'
 
 const DEFAULT_TIMEOUT_MS = 120000
@@ -114,64 +113,14 @@ async function httpSend({ url, method, headers, body, timeoutMs, signal }) {
   }
 }
 
-/**
- * 对外的调用入口：内置免费通道失败时自动换下一个免费模型重试。
- */
+/** 对外的调用入口 */
 export async function callLLM(opts = {}) {
-  const raw = (opts && opts.keyObj) || {}
-  const k0 = normalizeApiKey(raw)
-  // 注意：内置通道的配置可能还没记录模型（模型由探测决定），此时 normalizeApiKey 会返回 null，
-  // 所以这里用原始配置判断是不是内置通道，再现场探测出模型。
-  const zenLike = isZenKey({ baseUrl: raw.baseUrl || raw.url || raw.endpoint || '' })
-  if (!isZenKey(k0) && !zenLike) return callLLMOnce(opts)
-  let model = (k0 && k0.model) || String(raw.model || '').trim() || zenActiveModel()
-  // 还没探测出可用模型：现场拉名单 + 探测（GET /models 不消耗额度，只有探测才消耗）
-  if (!model) {
-    const ready = await ensureZenReady({ force: false })
-    if (!ready || !ready.ok || !ready.model) {
-      return {
-        ok: false,
-        error: (ready && ready.error) || '内置免费通道尚未就绪，请到设置里点「通道自检」',
-        zenListErr: (ready && ready.listErr) || ''
-      }
-    }
-    model = ready.model
-  }
-  let last = null
-  for (let i = 0; i < 3; i++) {
-    const keyObj = Object.assign({}, opts.keyObj, { model })
-    const r = await callLLMOnce(Object.assign({}, opts, { keyObj }))
-    if (r && r.ok) {
-      writeZenCache({ working: model, at: Date.now() })
-      if (i > 0) {
-        try { opts.keyObj.model = model } catch (e) { /* ignore */ }
-        return Object.assign({}, r, { zenSwitched: model, zenFrom: (k0 && k0.model) || '' })
-      }
-      return r
-    }
-    last = r
-    if (r && r.aborted) return r
-    const err = String((r && r.error) || '')
-    // 额度/限流：同一额度下换模型没用，直接把原因讲清楚（否则剧情中途会莫名失败）
-    const limitKind = zenLimitKind(err)
-    if (limitKind) {
-      return Object.assign({}, r, { error: zenLimitMessage(limitKind), zenLimit: limitKind })
-    }
-    // 只有「通道/模型本身不可用」才换模型；网络波动交给上层既有重试
-    if (!/HTTP (400|401|403|404|422|426|429)|FreeTier|free tier|not found|未找到/i.test(err)) return r
-    const next = await zenNextModelLive(model)
-    if (!next || next === model) {
-      return Object.assign({}, r, { error: err + '（内置免费通道暂无其它可用模型）' })
-    }
-    model = next
-  }
-  return last || { ok: false, error: '内置免费通道调用失败' }
+  return callLLMOnce(opts)
 }
 
 /**
  * 测试连接：发一次最小请求，验证 Base URL / Key / 模型是否真的能用。
  * 没填模型时退化为拉取模型列表（`GET {Base URL}/models`）。
- * 内置免费通道会自动走指纹注入与换模型逻辑。
  * @returns {Promise<{ok:boolean, ms:number, reply?:string, count?:number, url?:string, switched?:string, error?:string}>}
  */
 export async function testConnection({ baseUrl, key, model, apiStyle, timeoutMs } = {}) {
@@ -203,8 +152,7 @@ export async function testConnection({ baseUrl, key, model, apiStyle, timeoutMs 
       return {
         ok: true,
         ms: ms(),
-        reply: String(r.text || '').replace(/\s+/g, ' ').trim().slice(0, 40),
-        switched: r.zenSwitched || undefined
+        reply: String(r.text || '').replace(/\s+/g, ' ').trim().slice(0, 40)
       }
     }
     // 测连以「模型是否真回话」为准：空内容 = 失败（多半是模型名无效/无权限），不做列表降级
@@ -221,7 +169,7 @@ export async function testConnection({ baseUrl, key, model, apiStyle, timeoutMs 
   }
 }
 
-/** 单次调用（不含内置通道的换模型重试） */
+/** 单次调用 */
 async function callLLMOnce({ keyObj, system, user, history = [], signal, onDelta, maxTokens, prevResponseId, forceJson, timeoutMs }) {
   const k = normalizeApiKey(keyObj)
   if (!k) {
@@ -241,9 +189,7 @@ async function callLLMOnce({ keyObj, system, user, history = [], signal, onDelta
   // 少数兼容端点（如书生·浦语）不支持 response_format：不发该字段，靠提示词合同 + 补写链兜底
   const noJson = noJsonMode(k.baseUrl)
 
-  // 内置免费通道：上游只有 chat/completions，且强制 stream:true
-  const zen = isZenKey(k)
-  const isChat = zen ? true : (k.apiStyle !== 'response')
+  const isChat = k.apiStyle !== 'response'
   // Responses API：有 prevResponseId 时走服务端链（只发增量）
   const useChain = !isChat && !!prevResponseId
   let body
@@ -284,8 +230,6 @@ async function callLLMOnce({ keyObj, system, user, history = [], signal, onDelta
   // 流式：chat / response 均支持；宿主 stream + 增量回调
   const canStream = typeof onDelta === 'function' && globalThis.awHost && globalThis.awHost.http && globalThis.awHost.http.stream && globalThis.awHost.http.onChunk && globalThis.awHost.http.onEnd
   const reqMs = Number(timeoutMs) > 0 ? Number(timeoutMs) : DEFAULT_TIMEOUT_MS
-  // 内置通道：补齐上游要求的 tools 与 stream，并用 tool_choice:none 压住工具调用
-  if (zen) body = zenPatchBody(body, !!canStream)
   if (canStream) {
     body.stream = true
     let streamed = null
@@ -296,28 +240,23 @@ async function callLLMOnce({ keyObj, system, user, history = [], signal, onDelta
     } catch (e) {
       streamed = null
     }
-    // 启动失败或零增量失败 → 回退非流式（内置通道必须保持 stream:true，否则上游 403）
+    // 启动失败或零增量失败：回退非流式
     if (streamed) return streamed
-    if (!zen) delete body.stream
+    delete body.stream
   }
 
   // 部分网关不支持 response_format：4xx 时去掉该字段重试一次
-  const sendOnce = () => {
-    if (zen) zenAddUsage(1) // 本机用量估算（用于额度提示）
-    return httpSend({
-      url,
-      method: 'POST',
-      headers: zen
-        ? zenHeaders({ 'Content-Type': 'application/json', 'Accept': 'text/event-stream' })
-        : {
-            'Content-Type': 'application/json',
-            'Authorization': 'Bearer ' + k.key
-          },
-      body: JSON.stringify(body),
-      timeoutMs: reqMs,
-      signal
-    })
-  }
+  const sendOnce = () => httpSend({
+    url,
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': 'Bearer ' + k.key
+    },
+    body: JSON.stringify(body),
+    timeoutMs: reqMs,
+    signal
+  })
   try {
     let res = await sendOnce()
     if (res && res.status >= 400 && res.status < 500 && /response_format|text\.format|json_object/i.test(String(res.text || ''))) {
@@ -325,9 +264,7 @@ async function callLLMOnce({ keyObj, system, user, history = [], signal, onDelta
       if (body.text) delete body.text
       res = await sendOnce()
     }
-    let raw = res.text || ''
-    // 内置通道上游只回 SSE：非流式调用方在这里聚合回 JSON
-    if (zen && raw && !/^\s*[\[{]/.test(raw) && /data:\s*\{/.test(raw)) raw = zenSseAggregate(raw)
+    const raw = res.text || ''
     if (res.status < 200 || res.status >= 300) {
       let msg = raw.slice(0, 400)
       try {
@@ -447,17 +384,14 @@ async function callLLMStream({ k, url, body, signal, onDelta, apiStyle, timeoutM
     if (signal) signal.removeEventListener('abort', onAbort)
   }
 
-  if (isZenKey(k)) zenAddUsage(1) // 本机用量估算（用于额度提示）
   const started = await host.stream({
     url,
     method: 'POST',
-    headers: isZenKey(k)
-      ? zenHeaders({ 'Content-Type': 'application/json', 'Accept': 'text/event-stream' })
-      : {
-          'Content-Type': 'application/json',
-          'Authorization': 'Bearer ' + k.key,
-          'Accept': 'text/event-stream'
-        },
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': 'Bearer ' + k.key,
+      'Accept': 'text/event-stream'
+    },
     body: JSON.stringify(body),
     // 0 / 未传 = 不限时，由上游 stream 结束
     timeoutMs: Number(timeoutMs) >= 0 ? Number(timeoutMs) : STREAM_TIMEOUT_MS
@@ -613,12 +547,10 @@ export async function listModels({ baseUrl, key }) {
     const res = await httpSend({
       url,
       method: 'GET',
-      headers: isZenBase(base)
-        ? zenHeaders({ 'Content-Type': 'application/json' })
-        : {
-            'Authorization': 'Bearer ' + token,
-            'Content-Type': 'application/json'
-          },
+      headers: {
+        'Authorization': 'Bearer ' + token,
+        'Content-Type': 'application/json'
+      },
       timeoutMs: 30000
     })
     const raw = res.text || ''

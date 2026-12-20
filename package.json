@@ -17,7 +17,6 @@
     "smoke:quest": "node scripts/smoke-quest.mjs",
     "smoke:keys": "node scripts/smoke-keyprofile.mjs",
     "smoke:party": "node scripts/smoke-party.mjs",
-    "smoke:zen": "node scripts/smoke-zen.mjs",
     "smoke:llm": "node scripts/llm-endpoints.mjs",
     "smoke:stage": "node scripts/stage-smoke.js",
     "build:launcher": "node scripts/build-launcher.js runtime"
