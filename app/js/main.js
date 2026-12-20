@@ -14,6 +14,7 @@ import { applyThemeTokens } from './engine/theme.js'
 import { renderScene, renderMap, renderProfile, renderFriends, renderBag, renderSettings, renderQuests, renderMarriage } from './ui/render.js'
 import { openModal, closeModal, toast, centerToast, toastHtml, centerToastHtml } from './ui/modals.js'
 import { openKeyModal, openHelp } from './ui/settings-panels.js'
+import { maybeShowDeath } from './ui/death.js'
 import { openWorldAuthor } from './ui/world-author.js'
 import { initBgm, playBgm, hydrateCustomBgm, showGamePlay, allBgmTracks, addLocalBgmFiles } from './ui/bgm.js'
 import { BGM_MAP_TRACK, BGM_DEFAULT_TRACK, BGM_DEFAULT_TABS } from './engine/constants.js'
@@ -80,8 +81,11 @@ export function backToMenu() {
 
 export function renderMain() {
   if (!app.S) return
+  const api = { save, setTab, refreshAll, openModal, closeModal, toast, centerToast, toastHtml, centerToastHtml, startFlow }
   const fn = RENDERS[app.TAB] || renderScene
-  fn(app, { save, setTab, refreshAll, openModal, closeModal, toast, centerToast, toastHtml, centerToastHtml, startFlow })
+  fn(app, api)
+  // 寿元结算：检测到 EV.death 标记时弹往生录（内部有 _deathShown 防重复；生成失败走模板兜底）
+  try { maybeShowDeath(app, api).catch(() => {}) } catch (e) { /* ignore */ }
 }
 
 export function refreshAll() {

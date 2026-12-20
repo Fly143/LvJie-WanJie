@@ -5,12 +5,15 @@ import { stripOptPrefix } from './util.js'
 import { applyChanges, syncGiftsWithNarrative, giftAcceptedAt, extractGiftNames } from './changes.js'
 import { loadPlayerKeys } from './state.js'
 import { MAX_EVENT_CHOICES } from './constants.js'
+import { isLifeExpired } from './progression.js'
 
 const MAX_USER_LEN = 2000
 // lastEventText 会进存档并被 prompt/changes 读取：无条件截断，防无 JSON 回合无限堆叠
 const MAX_LAST_EVENT_TEXT = 4000
 // 连续无数据块回合上限：超过即强制收束，防无限续写 / 状态空转
 const MAX_NO_JSON_TURNS = 2
+// 超寿元后宽限回合数：期间只警告，不立即死亡（AI 单回合可能跳 10 年，需缓冲）
+const DEATH_GRACE_TURNS = 3
 
 function setLastEventText(S, narrative) {
   S.lastEventText = String(narrative == null ? '' : narrative).slice(0, MAX_LAST_EVENT_TEXT)
@@ -46,6 +49,7 @@ export function startEvent(kind, user, target) {
 export async function runEventTurn(S, EV, userContent, hooks = {}) {
   if (!EV || EV.ended) return
   if (EV._busy) return // 并发闸（loading 是 UI 态，不能用来挡调用）
+  if (S && S.death && S.death.pending) return // 已判定死亡，等待 UI 结算（结束/轮回/读档）
   EV._busy = true
   try {
     await runEventTurnInner(S, EV, userContent, hooks)
@@ -84,8 +88,30 @@ export function rollbackStateKeepText(S, EV) {
   return true
 }
 
-async function runEventTurnInner(S, EV, userContent, hooks = {}) {
-  let userText = String(userContent == null ? '' : userContent).slice(0, MAX_USER_LEN)
+/**
+ * 寿元检查：超寿元先警告，连续 DEATH_GRACE_TURNS 回合后判定死亡。
+ * 引擎只设置 EV 上的标记，真正的结算（传记 + 三选一）由 UI 层负责。
+ * @returns {{warn?:boolean, death?:boolean, count:number}|null}
+ */
+export function checkLifespan(S, EV) {
+  if (!S || !EV) return null
+  if (!S.death || typeof S.death !== 'object') S.death = { count: 0, pending: false, bio: null }
+  if (!isLifeExpired(S)) {
+    S.death.count = 0
+    S.death.pending = false
+    return null
+  }
+  S.death.count = (Number(S.death.count) || 0) + 1
+  if (S.death.count < DEATH_GRACE_TURNS) {
+    EV.deathWarn = true
+    return { warn: true, count: S.death.count }
+  }
+  S.death.pending = true
+  EV.death = { ready: true, count: S.death.count }
+  return { death: true, count: S.death.count }
+}
+
+async function runEventTurnInner(S, EV, userContent, hooks = {}) {  let userText = String(userContent == null ? '' : userContent).slice(0, MAX_USER_LEN)
   // 扩图提示：外出/到达新处所 → 补 new_locations（勿写成 interactables）
   if (/外出|游历|出发|赶路|探索新地|来到|抵达|走进|走入|进入|前往|去.{0,6}(林|山|镇|城|谷|海|岛|场|楼|院|庄)/.test(userText) && !/new_locations/.test(userText)) {
     userText += '\n（本轮若玩家到达新的处所，请在 changes.new_locations 写入该地点并用 move_to 移动；场景内固定设施才写 interactables）'
@@ -96,6 +122,7 @@ async function runEventTurnInner(S, EV, userContent, hooks = {}) {
   }
   EV.loading = true
   EV.error = ''
+  EV.deathWarn = false
   const turn = (EV._turn = (EV._turn || 0) + 1)
   // 回合快照：失败时整轮撤销（S 深拷贝 + 历史/计数/选项）。只保留 1 份，新回合覆盖。
   EV._preSnapshot = {
@@ -354,6 +381,7 @@ async function runEventTurnInner(S, EV, userContent, hooks = {}) {
       EV.options = null
     }
 
+    checkLifespan(S, EV)
     if (hooks.onDone) hooks.onDone(EV, changesBrief)
     if (hooks.onState) hooks.onState(EV)
   } catch (e) {
