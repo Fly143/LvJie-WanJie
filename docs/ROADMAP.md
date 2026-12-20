@@ -36,7 +36,7 @@
 | smoke:npc | NPC_OK | smoke:quest | QUEST_OK |
 | smoke:book | INGEST_OK | smoke:llm | LLM_ENDPOINT_OK |
 
-i18n 四语各 **673 键**零缺失。
+i18n 四语各 **666 键**零缺失。
 
 ---
 
