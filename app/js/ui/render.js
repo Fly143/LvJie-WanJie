@@ -16,6 +16,7 @@ import { removeFriend, restoreFriend, breakRelation, discardItem, removeLocation
 import { daoSummary, currentMood } from '../engine/dao.js'
 import { artifactSummary, nurtureArtifact, artifactUsable } from '../engine/artifact.js'
 import { legacySummary } from '../engine/legacy.js'
+import { boardView } from '../engine/board.js'
 import { questMarkers, questStatusLabel } from '../engine/quests.js'
 import { propose, divorce, canPropose, showPropose, genderMatchesPref, marriageEnabled, proposeWord, divorceWord, spouseLabel, spouseWord, marriedList, PROPOSE_MIN_FAVOR, addGrudge, removeGrudge } from '../engine/marriage.js'
 
@@ -499,6 +500,13 @@ export function renderProfile(app, api) {
       ${(S.techniques || []).length
         ? S.techniques.map(m => `<div class="skill-row"><span class="k">${esc(m.name)}</span><span class="v">${m.level}/${m.levels} · ${esc(m.grade || '')}</span></div>`).join('')
         : `<div class="empty">${t('learned')}</div>`}
+      ${(() => {
+        const bv = boardView(S)
+        return `
+        <h4>${t('boardTitle')}</h4>
+        ${bv.rows.map(r => `<div class="skill-row"><span class="k">${t(r.label)}</span><span class="v">${esc(r.value)}${r.holder ? ' <span style="color:var(--dim);font-size:11px">' + esc(r.holder) + '</span>' : ''}</span></div>`).join('')}
+        <div class="cdim" style="margin-top:6px">${t('boardLives')} ${bv.totalLives} · ${t('boardTurns')} ${bv.totalTurns}</div>`
+      })()}
       <h4>${t('tierList')}</h4>
       <div style="font-size:12px;color:var(--dim);line-height:1.8">
         ${pack.tiers.map((t, i) => `<span style="color:${i === S.tierIndex ? 'var(--accent)' : 'inherit'}">${i + 1}.${esc(t.name)}</span>`).join(' · ')}

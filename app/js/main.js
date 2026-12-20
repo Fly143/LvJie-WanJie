@@ -16,6 +16,7 @@ import { openModal, closeModal, toast, centerToast, toastHtml, centerToastHtml }
 import { openKeyModal, openHelp } from './ui/settings-panels.js'
 import { maybeShowDeath } from './ui/death.js'
 import { harvestLegacy, commitLegacy } from './engine/legacy.js'
+import { settleLife } from './engine/board.js'
 import { openWorldAuthor } from './ui/world-author.js'
 import { initBgm, playBgm, hydrateCustomBgm, showGamePlay, allBgmTracks, addLocalBgmFiles } from './ui/bgm.js'
 import { BGM_MAP_TRACK, BGM_DEFAULT_TRACK, BGM_DEFAULT_TABS } from './engine/constants.js'
@@ -690,6 +691,8 @@ function startNewGame(name, packId, ageYears) {
       const prev = app.S
       if (prev && prev.worldview && prev.worldview !== packId) {
         _legacy = harvestLegacy(prev, { max: 3 })
+        // 换世界 = 上一世结束，结算生涯榜
+        settleLife(prev)
       }
     } catch (e) { _legacy = [] }
     app.S = newGame(name, packId, { ageDays })

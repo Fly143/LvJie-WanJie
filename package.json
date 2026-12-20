@@ -28,6 +28,7 @@
     "smoke:errors": "node scripts/smoke-errors.mjs",
     "smoke:npcname": "node scripts/smoke-npcname.mjs",
     "smoke:context": "node scripts/smoke-context.mjs",
+    "smoke:board": "node scripts/smoke-board.mjs",
     "smoke:party": "node scripts/smoke-party.mjs",
     "smoke:llm": "node scripts/llm-endpoints.mjs",
     "smoke:stage": "node scripts/stage-smoke.js",

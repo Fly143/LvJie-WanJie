@@ -7,6 +7,7 @@ import { generateBiography, biographyText, BIO_STYLES, getBioStyle, randomBioSty
 import { openModal, closeModal } from './modals.js'
 import { t } from '../engine/i18n.js'
 import { resolveKeyByRole } from '../engine/event.js'
+import { settleLife, beatRecord } from '../engine/board.js'
 import { esc } from '../engine/util.js'
 
 const VOLUME_KEYS = [
@@ -93,6 +94,14 @@ function showBio(app, api, bio) {
 
   const end = document.getElementById('bio-end')
   if (end) end.onclick = () => {
+    // 结算生涯榜（成绩只增不减，跨存档保留）
+    try {
+      const rec = beatRecord(S)
+      settleLife(S)
+      if (rec.bestTier || rec.longestLife || rec.mostFriends || rec.mostDao) {
+        api.toast(t('boardNewRecord'))
+      }
+    } catch (e) { /* ignore */ }
     S.ended = true
     if (app.EV) app.EV.ended = true
     try { api.save() } catch (e) { /* ignore */ }
