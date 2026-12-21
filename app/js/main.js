@@ -386,7 +386,7 @@ function openWelcomeSettings() {
     </div>
 
     <div class="btn-row" style="margin-top:12px">
-      <button class="btn btn-gold" data-close type="button">${t('ok')}</button>
+      <button class="btn btn-gold" data-close type="button">${t('done')}</button>
     </div>
   `)
   document.querySelectorAll('[data-wlang]').forEach(b => {
