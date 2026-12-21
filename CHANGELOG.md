@@ -8,9 +8,61 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-21
+
+### Added
+
+**长线机制**
+- **人生线**：同伴一生会经历人生大事（报恩 / 寻仇 / 夺宝 / 婚配 / 心魔），一生最多 8 件。按年龄节点触发（每 5 年），单回合最多 1 件；只生成本地骨架，细节由正常回合的 AI 演绎，零额外调用成本
+- **死亡流程与往生录**：寿元耗尽后连续 3 回合判定死亡，自动生成传记。八种笔法（野史 / 判词 / 行状 / 墓志铭 / 传奇 / 话本 / 笔记 / 诏书）× 五卷（概览 / 修行 / 因果 / 遗泽 / 纪事），一次 LLM 调用；失败时走模板兜底并标注「非 AI 所撰」
+- **道途与意境**：AI 声明玩家行为契合某理念时开启道途，累计循道年数，超 40 年不循则消退（上限 6 条）；突破或死亡时随机抽取意境，影响下一轮叙事语气
+- **器物侵蚀**：装备有认主 / 承载 / 温养 / 反噬四维度——认主未满效果折减，承载不足不可用，温养随时间衰减，反噬满值扣修为
+- **跨世界残留**：换世界包时把上一世未了之事沉淀 3 条（债务 / 契约 / 恩怨 / 遗留物），新局前 10 回合强制触发
+- **生涯榜**：跨存档的永久成绩记录（最高境界 / 最长寿命 / 最多同伴 / 最多道途），删档、重开、换世界都不丢
+- **分享图**：往生录与生涯榜可导出 750×1000 PNG，Canvas 绘制，不依赖外部库
+
+**AI 与上下文**
+- **模型分工**：叙事 / 记述 / 世界生成三种角色可分别指定不同 Key，贵的跑叙事、便宜的跑世界生成
+- **报错分类**：接口报错归为 10 类（密钥 / 余额 / 模型 / 限流 / 地址 / 权限 / 跨域 / 超时 / 服务端 / 已取消），每类给出可操作的中文建议
+- **NPC 防重名**：AI 重复生成同名人物时自动加序号后缀（李明 → 李明·二），避开地图常驻人物与已移出名录的名字
+- **上下文精简**：好友注入从 12 位降到 8 位（已婚 > 同行 > 当前地点 > 好感度），历史保留 12 轮但压缩较早的 assistant 消息；新增「增强记忆」开关让玩家自选
+
+**玩家控制**
+- **修正入口**：移出名录 / 恢复 / 绝交 / 丢弃物品 / 删除地点，全部写审计记录；被移出的 NPC 在索引、提示词、队伍三处同步过滤
+
 ### Changed
-- **移除内置免费通道（OpenCode Zen 免费档）**：上游已收紧为仅限官方客户端使用——按原指纹方案复刻请求，10 个免费模型全部返回 429 `FreeUsageLimitError`，无指纹裸请求同样被拒，属网关层统一拒绝，指纹伪装彻底失效。删除 `app/js/engine/zen.js`、`scripts/smoke-zen.mjs` 与 `smoke:zen`；`llm.js` 的 `callLLM` 简化为直接单次调用；设置面板从四 tab 改为三 tab（服务商预设 / 已保存 / 自定义接口），默认落地改为「有自定义配置→已保存，否则→服务商预设」；四语 i18n 删除 zen 文案并新增 `builtinRemoved` 下线提示；`state.js` 新增 `stripRetiredBuiltinKeys` 等，启动时清洗旧存档里的 zen 配置并提示一次
-- **移除服务商预设「书生（Intern-AI）」**：预设从 11 家减为 10 家；随之无预设使用 `noJsonMode`，该机制（`providers.js` 的函数与 `llm.js` 的判断）一并移除，端点不支持 `response_format` 时仍由既有的 4xx 重试兜底
+
+- **推演回滚**：整轮失败时撤销存档状态、对话历史、回合计数与选项；玩家主动取消流式不回滚（半截正文有价值）
+- **崩溃保护增强**：全局错误处理器先落盘再提示；崩溃现场不弹 modal（渲染可能再次抛错）
+- **设置面板**：从四 tab 改为三 tab（服务商预设 / 已保存 / 自定义接口），默认落地改为「有配置→已保存，否则→服务商预设」
+- **提示词**：新增「长线机制」说明段，告知 AI 可返回道途与跨世界残留字段，并说明人生大事由系统自动触发
+- **文档重构**：拆分为门面 README + `docs/BUILD.md`（构建）+ `docs/DEVELOPING.md`（开发），`android/README.md` 精简为壳层专属说明
+- **Android 构建**：`android/app/src/main/assets/www/` 移出版本管理，改为增量生成并挂到 Gradle `preBuild` 自动执行
+
+### Removed
+
+- **内置免费通道（OpenCode Zen）**：上游已收紧为仅限官方客户端使用——按原指纹方案复刻请求，10 个免费模型全部返回 429 `FreeUsageLimitError`，无指纹裸请求同样被拒，属网关层统一拒绝，指纹伪装彻底失效。删除 `app/js/engine/zen.js`、`scripts/smoke-zen.mjs` 与 `smoke:zen`
+- **服务商预设「书生（Intern-AI）」**：预设从 11 家减为 10 家；随之无预设使用 `noJsonMode`，该机制一并移除（端点不支持 `response_format` 时仍由 4xx 重试兜底）
+- **「修正境界」入口**：人物信息页的手动改境界按钮移除。AI 仍可通过 `changes.tier` / `changes.realm` 正常调整境界
+
+### Fixed
+
+- **推演回滚遗漏**：解析失败时未弹出已入栈的 user 消息，导致孤儿消息累积污染上下文
+- **存档静默失败**：`save()` 丢弃 `saveGame()` 返回值，本地存储超限时玩家进度无声丢失；改为失败时节流提示
+- **物品耗时不同步 NPC**：使用耗时物品只改玩家年龄未联动 NPC，玩家老了同伴不老
+- **`ageDays` 为空的 NPC 永不变老**：AI 创建好友时该字段可选，缺失时被直接跳过
+- **模型分工下拉显示 undefined**：配置项只有 `id`/`key` 没有 `label`，模板却按 `label` 取值
+- **已结束存档仍可推进**：回合入口未检查结束标记
+- **寿元警告未提示**：警告标记被设置但从未消费
+- **传记生成阻塞**：死亡结算默认 120 秒超时，玩家卡在空白界面；改为 20 秒后走模板兜底
+- **设置页底部文案**：按钮显示「知道了」，改为「完成」
+- **stage 冒烟失败**：父进程的 `ELECTRON_RUN_AS_NODE=1` 被继承，Electron 退化为纯 Node 模式，`--no-sandbox` 报参数错误；子进程环境已隔离该变量
+
+### Build & CI
+
+- 新增 15 项冒烟测试（changes / event / edit / life / bio / roles / dao / artifact / legacy / errors / npcname / context / board / share / render），共 24 项全 PASS
+- 新增 `sync-android.js --check` 模式（CI 校验资源是否最新）
+- `docs/ROADMAP.md` 记录 0.6.0–0.8.0 路线与 6 项已知隐患
 
 ## [0.5.6] - 2026-10-02
 
@@ -238,6 +290,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Windows 便携包与 Android APK 发布
 
 [Unreleased]: https://github.com/Fly143/LvJie-WanJie/compare/v0.5.6...HEAD
+[0.6.0]: https://github.com/Fly143/LvJie-WanJie/compare/v0.5.6...v0.6.0
 [0.5.6]: https://github.com/Fly143/LvJie-WanJie/compare/v0.5.5...v0.5.6
 [0.5.5]: https://github.com/Fly143/LvJie-WanJie/compare/v0.5.4...v0.5.5
 [0.5.4]: https://github.com/Fly143/LvJie-WanJie/compare/v0.5.3...v0.5.4
