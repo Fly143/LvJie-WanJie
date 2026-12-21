@@ -104,20 +104,6 @@ export function removeLocation(S, locId) {
   return { ok: true, name: loc && loc.name, moved }
 }
 
-/** 修正境界：手动改 tierIndex / sub，用于 AI 判定明显出错时兜底 */
-export function setRealm(S, tierIndex, sub) {
-  if (!S) return { ok: false, reason: 'no_state' }
-  const t = Math.round(Number(tierIndex))
-  const s = Math.round(Number(sub))
-  if (!Number.isFinite(t) || t < 0) return { ok: false, reason: 'bad_tier' }
-  if (!Number.isFinite(s) || s < 0) return { ok: false, reason: 'bad_sub' }
-  const from = (S.tierIndex || 0) + ':' + (S.sub || 0)
-  S.tierIndex = t
-  S.sub = s
-  audit(S, 'set_realm', from, t + ':' + s)
-  return { ok: true, from, to: t + ':' + s }
-}
-
 /** 读取审计记录（最近 n 条，新的在后） */
 export function recentAudit(S, n = 10) {
   const arr = (S && Array.isArray(S.audit)) ? S.audit : []

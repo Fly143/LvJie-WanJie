@@ -12,7 +12,7 @@ import { packUi, packFeatures, sceneActionsOf } from '../engine/pack-ui.js'
 import { sanitizeManualData, manualDesc, forgetOldTechniques } from '../engine/techniques.js'
 import { relationLines, addFriendHistory, friendRecentLines } from '../engine/npc-memory.js'
 import { setParty, isParty, partyMembers, partyDays, canInteractToday, partyInteract, dismissAll, originOf } from '../engine/party.js'
-import { removeFriend, restoreFriend, breakRelation, discardItem, removeLocation, setRealm } from '../engine/edit.js'
+import { removeFriend, restoreFriend, breakRelation, discardItem, removeLocation } from '../engine/edit.js'
 import { daoSummary, currentMood } from '../engine/dao.js'
 import { artifactSummary, nurtureArtifact, artifactUsable } from '../engine/artifact.js'
 import { legacySummary } from '../engine/legacy.js'
@@ -443,7 +443,6 @@ export function renderProfile(app, api) {
         <span style="color:var(--dim)">${esc(pack.lexicon.level)}</span>
         <span style="display:flex;align-items:center;gap:8px">
           <b style="color:${tierColor(S, S.tierIndex)}">${esc(tierLabel(S))}</b>
-          <button class="btn btn-sm" data-fixrealm="1" type="button">${t('fixRealm')}</button>
         </span>
       </div>
       ${(() => {
@@ -517,36 +516,7 @@ export function renderProfile(app, api) {
       </div>
     </div>
   `
-  // 修正境界：AI 判定明显出错时的人工兜底
-  const fixBtn = main.querySelector('[data-fixrealm]')
-  if (fixBtn) {
-    fixBtn.onclick = () => {
-      openModal(`
-        <h2>${t('fixRealm')}</h2>
-        <label style="color:var(--dim);font-size:12px">${esc(pack.lexicon.level)}</label>
-        <select id="fr-tier">
-          ${pack.tiers.map((tt, i) => `<option value="${i}" ${i === S.tierIndex ? 'selected' : ''}>${esc(tt.name)}</option>`).join('')}
-        </select>
-        <label style="color:var(--dim);font-size:12px;margin-top:8px">${t('subRealm')}</label>
-        <input id="fr-sub" type="number" min="0" step="1" value="${S.sub || 0}">
-        <div class="btn-row" style="margin-top:10px">
-          <button class="btn btn-gold" id="fr-ok" type="button">${t('okBtn')}</button>
-          <button class="btn" data-close type="button">${t('cancel')}</button>
-        </div>
-      `)
-      const okBtn = document.getElementById('fr-ok')
-      if (okBtn) okBtn.onclick = () => {
-        const tierEl = document.getElementById('fr-tier')
-        const subEl = document.getElementById('fr-sub')
-        const r = setRealm(S, tierEl ? tierEl.value : S.tierIndex, subEl ? subEl.value : S.sub)
-        if (!r.ok) { api.toast(t('realmFixFail')); return }
-        closeModal()
-        api.save()
-        api.refreshAll()
-        api.toast(t('realmFixed'))
-      }
-    }
-  }
+
 }
 
 export function renderFriends(app, api) {

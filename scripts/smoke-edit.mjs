@@ -126,16 +126,6 @@ function makeS() {
   ok(r3.ok === false && r3.reason === 'last_one', '唯一地点不可删')
 }
 
-// —— 7. 修正境界 ——
-{
-  const S = makeS()
-  const r = E.setRealm(S, 3, 1)
-  ok(r.ok === true, 'setRealm 成功')
-  ok(S.tierIndex === 3 && S.sub === 1, '境界已更新', S.tierIndex + ':' + S.sub)
-  const bad = E.setRealm(S, -1, 0)
-  ok(bad.ok === false && bad.reason === 'bad_tier', '负数境界被拒')
-}
-
 // —— 8. 审计记录 ——
 {
   const S = makeS()
